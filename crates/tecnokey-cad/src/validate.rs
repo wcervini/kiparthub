@@ -135,7 +135,7 @@ pub fn validate_project(project_path: &Path) -> Result<ValidationReport> {
             Err(e) => report.push(false, format!("sym-lib-table inválida: {e}")),
         }
         if !text.contains(SYMBOL_URI) {
-            report.push(false, "sym-lib-table no usa la URI portable de TecnoKey.");
+            report.push(false, "sym-lib-table no usa la URI portable de KiparThub.");
         }
     } else {
         report.push(false, "No existe sym-lib-table en el proyecto.");
@@ -149,7 +149,7 @@ pub fn validate_project(project_path: &Path) -> Result<ValidationReport> {
             Err(e) => report.push(false, format!("fp-lib-table inválida: {e}")),
         }
         if !text.contains(FOOTPRINT_URI) {
-            report.push(false, "fp-lib-table no usa la URI portable de TecnoKey.");
+            report.push(false, "fp-lib-table no usa la URI portable de KiparThub.");
         }
     } else {
         report.push(false, "No existe fp-lib-table en el proyecto.");
@@ -193,7 +193,7 @@ pub fn validate_project(project_path: &Path) -> Result<ValidationReport> {
             .collect();
         files.sort();
         if files.is_empty() {
-            report.push(true, "Directorio de huellas TecnoKey vacío.");
+            report.push(true, "Directorio de huellas KiparThub vacío.");
         }
         for path in files {
             let name = path
@@ -349,7 +349,7 @@ pub fn validate_project(project_path: &Path) -> Result<ValidationReport> {
         match validate_markers(&text) {
             Ok(()) => {
                 if text.contains("<!-- TECNOKEY-PLUGIN:START -->") {
-                    report.push(true, "AGENTS.md con marcadores de TecnoKey válidos.");
+                    report.push(true, "AGENTS.md con marcadores de KiparThub válidos.");
                 } else {
                     report.push(true, "AGENTS.md existe sin sección gestionada todavía.");
                 }

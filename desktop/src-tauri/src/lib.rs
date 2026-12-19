@@ -687,7 +687,7 @@ fn component_from_provider_result(result: &ProviderSearchResult) -> Component {
         has_3d_model: false,
         source_url: result.source_url.clone(),
         license_note: format!(
-            "Metadatos/datasheet obtenidos del proveedor {} mediante TecnoKey Desktop. \
+            "Metadatos/datasheet obtenidos del proveedor {} mediante KiparThub Desktop. \
              Verifica la licencia del fabricante antes de redistribuir.",
             result.provider_name
         ),
@@ -1334,7 +1334,7 @@ fn open_kicad(project: String) -> Result<String, String> {
     let info = project_info(&root).map_err(|e| e.to_string())?;
     let (_, kicad) = kicad_tools();
     let Some(kicad_exe) = kicad else {
-        return Err("KiCad no está instalado o no se encontró en PATH. Puedes seguir usando TecnoKey para gestionar el catálogo y los archivos del proyecto.".to_string());
+        return Err("KiCad no está instalado o no se encontró en PATH. Puedes seguir usando KiparThub para gestionar el catálogo y los archivos del proyecto.".to_string());
     };
     let target = if !info.kicad_pro.is_empty() {
         root.join(&info.kicad_pro)
@@ -1409,7 +1409,7 @@ pub fn run() {
             cse_info,
         ])
         .run(tauri::generate_context!())
-        .expect("error al iniciar TecnoKey Desktop");
+        .expect("error al iniciar KiparThub Desktop");
 }
 
 #[allow(dead_code)]

@@ -23,10 +23,10 @@ use tecnokey_mouser::MouserProvider;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "tecnokey",
+    name = "kiparthub",
     version = VERSION,
-    about = "TecnoKey Desktop — búsqueda de componentes Mouser e importación CAD a proyectos KiCad",
-    long_about = "Interfaz de línea de comandos de TecnoKey Desktop. \
+    about = "KiparThub Desktop — búsqueda multi-proveedor e importación CAD a proyectos KiCad",
+    long_about = "Interfaz de línea de comandos de KiparThub Desktop. \
                   Mensajes en español; códigos de salida: 0 éxito, 1 error general, \
                   2 índice/rango inválido, 3 confirmación requerida, 4 licencia restrictiva."
 )]
@@ -219,7 +219,7 @@ enum Commands {
         #[command(subcommand)]
         command: ConfigCommand,
     },
-    /// Abrir TecnoKey Desktop (requiere el binario compilado)
+    /// Abrir KiparThub Desktop (requiere el binario compilado)
     Desktop,
 }
 
@@ -545,7 +545,7 @@ fn cmd_search(
                     "supports_search": true,
                     "total_raw": parts.len(),
                     "results": parts,
-                    "note": "La descarga del ZIP KiCad requiere cuenta CSE: usa `tecnokey cse download` o la app."
+                    "note": "La descarga del ZIP KiCad requiere cuenta CSE: usa `kiparthub cse download` o la app."
                 }))?;
                 return Ok(0);
             }
@@ -582,7 +582,7 @@ fn cmd_search(
                     }
                 );
             }
-            println!("Usa `tecnokey cse download <PART_ID> --project <ruta>` con tu cuenta CSE configurada.");
+            println!("Usa `kiparthub cse download <PART_ID> --project <ruta>` con tu cuenta CSE configurada.");
             Ok(0)
         }
         ProviderArg::Mouser => {
@@ -1351,16 +1351,20 @@ fn cmd_config(command: ConfigCommand) -> Result<u8> {
 
 fn cmd_desktop() -> Result<u8> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(bin) = std::env::var("TECNOKEY_DESKTOP_BIN") {
-        candidates.push(PathBuf::from(bin));
+    for var in ["KIPARTHUB_DESKTOP_BIN", "TECNOKEY_DESKTOP_BIN"] {
+        if let Ok(bin) = std::env::var(var) {
+            if !bin.trim().is_empty() {
+                candidates.push(PathBuf::from(bin));
+            }
+        }
     }
     if let Ok(current) = std::env::current_exe() {
         if let Some(dir) = current.parent() {
-            for name in ["tecnokey-desktop", "tecnokey-desktop.exe"] {
+            for name in ["kiparthub-desktop", "kiparthub-desktop.exe"] {
                 candidates.push(dir.join(name));
             }
             if let Some(parent) = dir.parent() {
-                candidates.push(parent.join("release").join("tecnokey-desktop"));
+                candidates.push(parent.join("release").join("kiparthub-desktop"));
             }
         }
     }
@@ -1371,14 +1375,14 @@ fn cmd_desktop() -> Result<u8> {
                 let _ = project;
             }
             let status = command.spawn().map_err(|e| {
-                TecnoKeyError::Config(format!("No se pudo abrir TecnoKey Desktop: {e}"))
+                TecnoKeyError::Config(format!("No se pudo abrir KiparThub Desktop: {e}"))
             })?;
             let _ = status.id();
             return Ok(0);
         }
     }
     Err(TecnoKeyError::Config(
-        "No se encontró el ejecutable tecnokey-desktop. Compila con `cargo build --release -p tecnokey-desktop` o define TECNOKEY_DESKTOP_BIN."
+        "No se encontró el ejecutable kiparthub-desktop. Compila con `cargo build --release -p kiparthub-desktop` o define KIPARTHUB_DESKTOP_BIN."
             .to_string(),
     ))
 }

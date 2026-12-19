@@ -2156,6 +2156,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiparthub-cli"
+version = "2.0.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "tecnokey-cad",
+ "tecnokey-core",
+ "tecnokey-cse",
+ "tecnokey-kicad",
+ "tecnokey-mouser",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "kiparthub-desktop"
+version = "2.0.0"
+dependencies = [
+ "open",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tecnokey-cad",
+ "tecnokey-core",
+ "tecnokey-cse",
+ "tecnokey-kicad",
+ "tecnokey-mouser",
+ "tecnokey-providers",
+]
+
+[[package]]
 name = "libappindicator"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4090,22 +4124,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tecnokey-cli"
-version = "2.0.0"
-dependencies = [
- "clap",
- "serde",
- "serde_json",
- "tecnokey-cad",
- "tecnokey-core",
- "tecnokey-cse",
- "tecnokey-kicad",
- "tecnokey-mouser",
- "tempfile",
- "zip",
-]
-
-[[package]]
 name = "tecnokey-core"
 version = "2.0.0"
 dependencies = [
@@ -4137,24 +4155,6 @@ dependencies = [
  "tecnokey-kicad",
  "tempfile",
  "url",
-]
-
-[[package]]
-name = "tecnokey-desktop"
-version = "2.0.0"
-dependencies = [
- "open",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tecnokey-cad",
- "tecnokey-core",
- "tecnokey-cse",
- "tecnokey-kicad",
- "tecnokey-mouser",
- "tecnokey-providers",
 ]
 
 [[package]]

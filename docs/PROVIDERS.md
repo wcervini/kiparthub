@@ -5,13 +5,13 @@ Fecha de verificación: **2026-12-18**.
 ## KiCad
 
 - **Versión estable verificada:** KiCad **10.0.9** (`kicad-cli 10.0.9`).
-- TecnoKey Desktop **no es un plugin de KiCad**: gestiona directamente los archivos del proyecto
+- KiparThub Desktop **no es un plugin de KiCad**: gestiona directamente los archivos del proyecto
   (`.kicad_sym`, `.kicad_mod`, `sym-lib-table`, `fp-lib-table`, `AGENTS.md`, datasheets, modelos
   3D y manifiesto) y usa `kicad-cli`/`kicad` solo cuando están instalados para validar o abrir.
 - Formatos usados y comprobados: `.kicad_sym` (`kicad_symbol_lib`, versión 20251024),
   `.kicad_mod` (`footprint`), `sym-lib-table`/`fp-lib-table` versión 7, variable `${KIPRJMOD}`.
 - `kicad-cli 10.0.9` permite validar símbolos y huellas (`sym export svg`, `fp export svg`),
-  exportar esquemáticos y renderizar la placa en 3D. TecnoKey no modifica automáticamente
+  exportar esquemáticos y renderizar la placa en 3D. KiparThub no modifica automáticamente
   `.kicad_sch` ni `.kicad_pcb`.
 - El visor 3D/placa se abre en KiCad cuando el ejecutable está en `PATH`; no se exige KiCad
   para buscar, catalogar ni importar archivos.
@@ -20,7 +20,7 @@ Fecha de verificación: **2026-12-18**.
 
 - **Documentación oficial:** Swagger V2 `https://api.mouser.com/api/docs/V2` y V1
   `https://api.mouser.com/api/docs/V1`; solicitud de clave: `https://www.mouser.com/api-search/`.
-- **Autenticación:** clave de Search API como parámetro `apiKey` en la URL. TecnoKey la redacta
+- **Autenticación:** clave de Search API como parámetro `apiKey` en la URL. KiparThub la redacta
   como `apiKey=***` en errores/mensajes; se guarda cifrada (AES-256-GCM) en la tabla SQLite global
   `app_credentials` y se sincroniza con el proveedor Mouser, nunca en caché, proyectos ni logs.
 - **Endpoints implementados en `tecnokey-mouser`:**
@@ -48,7 +48,7 @@ Fecha de verificación: **2026-12-18**.
 - **Verificación real:** búsquedas `NE555P` y `LM358` con la clave disponible del usuario
   devolvieron resultados reales (stock, precios EUR, enlaces y estados variables); la importación
   de metadatos de `LM358` creó tablas, manifiesto y `AGENTS.md`. La descarga del datasheet de
-  Mouser devolvió un cuerpo no PDF, que TecnoKey rechazó por firma inválida conservando la URL
+  Mouser devolvió un cuerpo no PDF, que KiparThub rechazó por firma inválida conservando la URL
   original para reintentar.
 
 ## DigiKey (Product Information V4)
@@ -64,7 +64,7 @@ Fecha de verificación: **2026-12-18**.
     `X-DIGIKEY-Locale-Site: ES`, `X-DIGIKEY-Locale-Language: es`,
     `X-DIGIKEY-Locale-Currency: EUR` y cuerpo JSON
     `{ "Keywords": "...", "Limit": 15, "Offset": 0 }`.
-- **Configuración en TecnoKey:** tipo de proveedor `digikey` (se siembra en SQLite con la
+- **Configuración en KiparThub:** tipo de proveedor `digikey` (se siembra en SQLite con la
   migración 3). Guardar **Client ID** en `username` y **Client Secret** en `password` (si
   `password` está vacío se usa `api_key` como respaldo). La URL base por defecto es
   `https://api.digikey.com`. La interfaz muestra un aviso con esta correspondencia.
@@ -114,9 +114,9 @@ Fecha de verificación: **2026-12-18**.
 
 ## Licencias
 
-- El código de TecnoKey Desktop es MIT (ver `LICENSE`).
+- El código de KiparThub Desktop es MIT (ver `LICENSE`).
 - Los recursos de ejemplo derivados de KiCad Libraries (huella SOT-223 y modelo STEP) son
   CC-BY-SA 4.0 con atribución en el manifiesto y `AGENTS.md` del proyecto de ejemplo; el símbolo
   y el PDF de ejemplo son sintéticos.
-- Los modelos descargados manualmente son responsabilidad del usuario; TecnoKey registra la nota
+- Los modelos descargados manualmente son responsabilidad del usuario; KiparThub registra la nota
   de licencia y exige confirmación explícita si detecta frases restrictivas habituales.

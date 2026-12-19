@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    tecnokey_desktop_lib::run();
+    kiparthub_desktop_lib::run();
 }

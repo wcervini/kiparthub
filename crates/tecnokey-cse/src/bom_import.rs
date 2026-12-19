@@ -53,7 +53,7 @@ fn entry_matches(entry: &Value, key: &str) -> bool {
 }
 
 /// Comprueba si el componente ya está en el proyecto (manifiesto/local
-/// biblioteca TecnoKey o biblioteca de símbolos/huellas del proyecto).
+/// biblioteca KiparThub o biblioteca de símbolos/huellas del proyecto).
 fn component_present_in_project(
     project_root: &Path,
     importer: &ProjectImporter,

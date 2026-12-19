@@ -1,4 +1,4 @@
-//! Tipos, configuración, red, caché y persistencia compartida de TecnoKey Desktop.
+//! Tipos, configuración, red, caché y persistencia compartida de KiparThub Desktop.
 
 pub mod cache;
 pub mod catalog;
@@ -11,7 +11,7 @@ pub mod models;
 pub mod providers;
 pub mod rate_limit;
 
-pub const APP_NAME: &str = "TecnoKey Desktop";
+pub const APP_NAME: &str = "KiparThub Desktop";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub use error::{Result, TecnoKeyError};

@@ -254,7 +254,7 @@ fn read_config_object(path: &Path) -> Result<Map<String, Value>> {
     })?;
     value.as_object().cloned().ok_or_else(|| {
         TecnoKeyError::Config(
-            "El archivo de configuración de TecnoKey no es un objeto JSON.".to_string(),
+            "El archivo de configuración de KiparThub no es un objeto JSON.".to_string(),
         )
     })
 }

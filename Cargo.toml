@@ -16,7 +16,7 @@ version = "2.0.0"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT"
-authors = ["TecnoKey"]
+authors = ["KiparThub"]
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }

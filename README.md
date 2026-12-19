@@ -1,167 +1,176 @@
-# TecnoKey Desktop
+# KiparThub Desktop
 
-Aplicación de escritorio independiente, escrita en **Rust** con **Tauri 2**, **Svelte 5** y
-**TypeScript**, para buscar componentes electrónicos en **Mouser**, revisar su estado comercial,
-descargar datasheets e importar recursos CAD (símbolos, huellas, modelos 3D) a proyectos **KiCad**
-sin instalar plugins en KiCad.
+**English** | [Español](README.es.md)
 
-La interfaz está en español. Incluye una CLI (`tecnokey`), catálogo local SQLite y gestión portable
-de bibliotecas mediante `${KIPRJMOD}`.
+Standalone desktop application built with **Rust**, **Tauri 2**, **Svelte 5** and **TypeScript**.
+It searches electronic components across multiple providers (**Mouser**, **DigiKey**, **Component
+Search Engine / SamacSys** and generic providers), checks lifecycle status, manages encrypted
+credentials, downloads datasheets and imports CAD resources (symbols, footprints, 3D models) into
+**KiCad** projects without installing KiCad plugins.
 
-> Versión **2.0.0**. Verificado en Linux (CachyOS/Arch) con Rust 1.98.1, Node 24.19.0 y
-> KiCad 10.0.9. Las pruebas realmente ejecutadas y sus resultados están en
+The UI is currently in Spanish. The project ships a CLI (`kiparthub`), a local SQLite catalog and
+portable KiCad libraries using `${KIPRJMOD}`.
+
+> **Identifier compatibility:** the visible brand and executables are KiparThub (`kiparthub` and
+> `kiparthub-desktop`), while legacy internal identifiers are preserved to avoid breaking
+> existing data, credentials and KiCad projects: config/data directories `~/.config/tecnokey` and
+> `~/.local/share/tecnokey`, database `tecnokey.db`, environment variables `TECNOKEY_*`, KiCad
+> library nickname `tecnokey` and files `TecnoKey.kicad_sym` / `TecnoKey.pretty`.
+
+> Version **2.0.0**. Verified on Linux (CachyOS/Arch) with Rust 1.98.1, Node 24.19.0 and
+> KiCad 10.0.9. Executed tests and actual results are recorded in
 > [`docs/VERIFICACION.md`](docs/VERIFICACION.md).
 
-## Características
+## Features
 
-- Búsqueda en la **API oficial de Mouser** (v1/v2): referencia de fabricante, referencia Mouser,
-  palabra clave y fabricante; precios y escalas, stock, plazo de entrega, encapsulado, enlaces,
-  datasheet y estado comercial.
-- Estados comerciales normalizados: activo, recomendado, nuevo, NRND, última compra (LTB), EOL,
-  obsoleto, descatalogado y desconocido; conserva el valor original del proveedor. El stock nunca
-  se usa para deducir que un componente está activo.
-- Alternativas sugeridas por Mouser verificadas como activas, con diferencias, fuente y fecha, y
-  aviso de revisar compatibilidad eléctrica y mecánica.
-- **Component Search Engine / SamacSys**: búsqueda en el catálogo público, guardado seguro de la
-  cuenta CSE y descarga autenticada del ZIP KiCad con el mismo flujo del Library Loader oficial
-  (`st=4&lt=4` para KiCad, HTTP Basic); también permite importación manual y vigilancia opcional
-  de Descargas desactivada por defecto con confirmación antes de importar.
-- **Conversión automática KiCad 5**: las huellas legacy `(module ...)` se convierten con
-  `kicad-cli fp upgrade` cuando está disponible o, si no, se actualiza la cabecera a
-  `(footprint ...)`; las bibliotecas `.lib` legadas se convierten con `kicad-cli sym upgrade`.
-- Importación segura a proyectos KiCad: vista previa de archivos a crear/modificar, conflictos,
-  copias `.tecnokey.bak`, escrituras atómicas, reimportación idempotente y rutas `${KIPRJMOD}`.
-- Símbolos `.kicad_sym`, huellas `.kicad_mod`/`.pretty`, modelos STEP/STP/WRL, datasheets PDF,
-  tablas `sym-lib-table`/`fp-lib-table` y `AGENTS.md` con sección gestionada y marcadores.
-- Descarga y validación de datasheets por fabricante y referencia; si falla, conserva la URL para
-  reintentar.
-- Validación de modelos 3D (formato, escala, rotación, desplazamiento y dimensiones STEP
-  aproximadas frente a los pads) y avisos de correspondencia entre pines del símbolo y pads.
-- Catálogo local SQLite con migraciones, historial de importaciones, proyectos recientes y
-  biblioteca local por proyecto.
-- **Crear proyecto KiCad en blanco** desde Inicio o con `tecnokey project create`: genera una
-  carpeta nueva con `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`, `fp-lib-table`, la
-  biblioteca local `tecnokey` (símbolos, huellas y modelos 3D), manifiesto y `AGENTS.md`, sin
-  sobrescribir carpetas existentes.
-- **Gestor de proveedores**: formulario para añadir/editar proveedores (Mouser, CSE, DigiKey o
-  genérico) con URL, username, email, password y API key; se guardan en SQLite con contraseña/API
-  key cifradas (AES-256-GCM, clave maestra en el gestor de credenciales del sistema o archivo
-  0600). Cada proveedor declara capacidades: datasheet, huella, modelo 3D y pinout. DigiKey usa
-  OAuth2 (`client_credentials`): Client ID en `username` y Client Secret en `password` (o API key).
-- **Buscador unificado**: combo de proveedor (incluido «Todos los proveedores»), filtros por
-  recurso disponible (datasheet/huella/3D/pinout), listado indicando qué proveedor dispone del
-  componente y actualización automática de la BOM si existe (precio, stock, SKU, estado,
-  disponibilidad, URL y datasheet). En los resultados se pueden **seleccionar/deseleccionar
-  proveedores completos o elementos individuales** e **importar los seleccionados al proyecto
-  abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/genérico importan
-  metadatos y datasheet disponible; si el mismo MPN está en varios proveedores se prioriza CSE.
-- **Generador/editor de BOM**: lee los componentes del esquemático KiCad (incluidas subhojas),
-  agrupa referencias equivalentes, calcula cantidades, incorpora precio unitario/moneda/total,
-  consulta Mouser para obtener precio por escala, stock, SKU, estado comercial, disponibilidad y
-  URL, permite editar las filas en la app y guardar/cargar un CSV editable (`BOM.csv`).
-  Incluye un botón para **añadir al proyecto los componentes que falten** leyendo el esquemático
-  (omite los ya presentes y descarga/importa los demás desde CSE).
-- Interfaz de escritorio en español con tema claro/oscuro, adaptable, con progreso y cancelación
-  de búsquedas, vista previa de pads y pines, y opción de abrir el proyecto en KiCad.
-- CLI completa con salida JSON, `--dry-run` y códigos de salida documentados.
+- **Mouser API** (v1/v2): manufacturer part number, Mouser part number, keyword and manufacturer
+  search; price breaks, stock, lead time, package, links, datasheet and lifecycle status.
+- Normalized lifecycle states: active, preferred, new, NRND, last-time-buy, EOL, obsolete,
+  discontinued and unknown; the provider's original value is preserved. Stock is never used to
+  infer that a part is active.
+- Suggested Mouser alternatives verified as active, with differences, source, date and a warning
+  to review electrical and mechanical compatibility.
+- **Component Search Engine / SamacSys:** public catalog search, secure CSE account storage and
+  authenticated KiCad ZIP download using the official Library Loader flow (`st=4&lt=4` for KiCad,
+  HTTP Basic); manual import and optional Downloads watcher disabled by default are also available.
+- **Automatic KiCad 5 conversion:** legacy `(module ...)` footprints are converted with
+  `kicad-cli fp upgrade` when available or by rewriting the header to `(footprint ...)`; legacy
+  `.lib` symbol libraries use `kicad-cli sym upgrade`.
+- Safe KiCad project import: preview of files to create/modify, conflicts, `.tecnokey.bak`
+  backups, atomic writes, idempotent re-import and `${KIPRJMOD}` paths.
+- `.kicad_sym` symbols, `.kicad_mod`/`.pretty` footprints, STEP/STP/WRL 3D models, PDF datasheets,
+  `sym-lib-table`/`fp-lib-table` library tables and `AGENTS.md` with a managed section and markers.
+- Datasheet download and validation by manufacturer and part number; on failure, the original URL
+  is kept for retry.
+- 3D model validation (format, scale, rotation, offset and approximate STEP dimensions against
+  pads) and symbol-pin-to-pad consistency warnings.
+- Local SQLite catalog with migrations, import history, recent projects and per-project local
+  library.
+- **Create blank KiCad project** from Home or with `kiparthub project create`: creates a new folder
+  with `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`, `fp-lib-table`, the local
+  `tecnokey` library (symbols, footprints and 3D models), manifest and `AGENTS.md`, without
+  overwriting existing folders.
+- **Provider manager:** add/edit/delete providers (Mouser, CSE, DigiKey or generic) with URL,
+  username, email, password and API key; stored in SQLite with password/API key encrypted using
+  AES-256-GCM and a master key in the OS credential store or a 0600 file. Each provider declares
+  capabilities: datasheet, footprint, 3D model and pinout. DigiKey uses OAuth2
+  (`client_credentials`): Client ID in `username`, Client Secret in `password` (or API key).
+- **Unified provider search:** provider combo (including “All providers”), resource filters
+  (datasheet/footprint/3D/pinout), results showing which provider has the part, and automatic BOM
+  updates when a BOM exists (price, stock, SKU, status, availability, URL and datasheet). Results
+  can be **selected/deselected by provider or by individual item** and **imported into the open
+  project**: CSE downloads its KiCad ZIP (symbol/footprint/3D), while Mouser/DigiKey/generic import
+  available metadata and datasheets; when the same MPN appears in several selected providers, CSE
+  is preferred.
+- **BOM generator/editor:** reads components from the KiCad schematic (including hierarchical
+  sheets), groups equivalent references, computes quantities, includes unit price/currency/total,
+  queries Mouser for quantity-tier prices, stock, SKU, lifecycle status, availability and URL,
+  allows editing rows in the app and saving/loading an editable CSV (`BOM.csv`). Includes an
+  **add missing components** action that reads the schematic, skips components already present and
+  downloads/imports the rest from CSE.
+- Desktop UI with light/dark theme, responsive layout, search progress and cancellation, footprint
+  pad and symbol pin preview, and a button to open the project in KiCad.
+- Full CLI with JSON output, `--dry-run` and documented exit codes.
 
-## Arquitectura
+## Architecture
 
 ```
 .
-├── Cargo.toml                  # workspace Cargo
+├── Cargo.toml                  # Cargo workspace
 ├── crates/
-│   ├── tecnokey-core/          # modelos, estado comercial, errores, config, HTTP, caché, SQLite
-│   ├── tecnokey-mouser/        # cliente Mouser v1/v2, rate limit, alternativas
-│   ├── tecnokey-cse/           # catálogo público CSE, descarga autenticada ZIP KiCad y fallback manual
-│   ├── tecnokey-providers/     # búsqueda unificada Mouser/CSE/genérico y filtros de recursos
-│   ├── tecnokey-kicad/         # S-expressions, símbolos, huellas, tablas, proyecto, AGENTS.md, BOM
-│   ├── tecnokey-cad/           # ZIP seguro, datasheets, modelos 3D, importador, validación
-│   └── tecnokey-cli/           # binario `tecnokey` (clap)
+│   ├── tecnokey-core/          # models, lifecycle, errors, config, HTTP, cache, SQLite
+│   ├── tecnokey-mouser/        # Mouser v1/v2 client, rate limit, alternatives
+│   ├── tecnokey-cse/           # CSE public catalog, authenticated KiCad ZIP download, fallback
+│   ├── tecnokey-providers/     # unified Mouser/CSE/DigiKey/generic search and resource filters
+│   ├── tecnokey-kicad/         # S-expressions, symbols, footprints, tables, project, AGENTS.md, BOM
+│   ├── tecnokey-cad/           # safe ZIP reading, datasheets, 3D models, importer, validation
+│   └── tecnokey-cli/           # package for the `kiparthub` CLI binary (clap)
 ├── desktop/
 │   ├── frontend/               # Svelte 5 + TypeScript + Vite
-│   └── src-tauri/              # backend Tauri 2 y configuración de empaquetado
-├── examples/                   # proyecto KiCad de ejemplo y fixture ZIP
-├── docs/                       # proveedores, verificación y registro de migración
-├── packaging/                  # lanzador .desktop
-├── scripts/                    # empaquetado Linux y Arch local
-└── .github/workflows/ci.yml    # formato, clippy, pruebas, builds y artefactos
+│   └── src-tauri/              # Tauri 2 backend and packaging configuration
+├── examples/                   # example KiCad project and ZIP fixture
+├── docs/                       # providers, verification and migration record
+├── packaging/                  # .desktop launcher
+├── scripts/                    # Linux and local Arch packaging
+└── .github/workflows/ci.yml    # formatting, clippy, tests, builds and artifacts
 ```
 
-Responsabilidades clave:
+Key responsibilities:
 
-- **`tecnokey-core`**: tipos compartidos (`Component`, `PriceBreak`, `Alternative`,
-  `ImportReport`), `LifecycleStatus`, configuración con `keyring`/archivo 0600, cliente HTTP con
-  timeouts/reintentos/redacción/cancelación, caché JSON, limitador de peticiones y catálogo SQLite.
-- **`tecnokey-mouser`**: solo consume campos documentados de Mouser; nunca registra la clave.
-- **`tecnokey-kicad`**: edita texto KiCad preservando el resto del archivo byte a byte; actualiza
-  solo la entrada `tecnokey` de las tablas y solo el bloque entre marcadores de `AGENTS.md`.
-- **`tecnokey-cad`**: importación todo-o-nada planificada en memoria, límites ZIP configurables
-  (`ArchiveLimits`), datasheets, validación 3D, pines/pads, manifiesto y copias de seguridad.
-- **`tecnokey-providers`**: búsqueda unificada sobre proveedores configurados en SQLite; Mouser,
-  CSE, DigiKey Product Information V4 (OAuth2 `client_credentials` + `POST /products/v4/search/keyword`)
-  y proveedores genéricos por URL/JSON (placeholders `{query}`, `{api_key}`, `{username}`,
-  `{email}`; autenticación HTTP Basic y/o cabecera `X-API-Key`). Devuelve resultados normalizados
-  con proveedor, precio, stock, SKU, estado y disponibilidad de datasheet/huella/3D/pinout.
-- **`tecnokey-cse`**: usa el catálogo público de búsqueda y el endpoint autenticado de descarga
-  del Library Loader oficial (credenciales solo en cabecera HTTP Basic, nunca en URLs); no hace
-  scraping ni elude CAPTCHA/autenticación. Si la cuenta o el servicio no están disponibles, se
-  mantiene la importación manual del ZIP.
-- **Desktop**: `desktop/src-tauri/src/lib.rs` expone comandos Tauri; `desktop/frontend/src/App.svelte`
-  implementa la interfaz.
+- **`tecnokey-core`**: shared types (`Component`, `PriceBreak`, `Alternative`, `ImportReport`),
+  `LifecycleStatus`, configuration with `keyring`/0600 file, HTTP client with
+  timeouts/retries/redaction/cancellation, JSON cache, rate limiter and SQLite catalog.
+- **`tecnokey-mouser`**: consumes only documented Mouser fields; never logs the API key.
+- **`tecnokey-kicad`**: edits KiCad text while preserving the rest of the file byte for byte;
+  updates only the `tecnokey` entry in library tables and only the block between `AGENTS.md`
+  markers.
+- **`tecnokey-cad`**: all-or-nothing import planned in memory, configurable ZIP limits
+  (`ArchiveLimits`), datasheets, 3D validation, pin/pad checks, manifest and backups.
+- **`tecnokey-providers`**: unified search over providers stored in SQLite; Mouser, CSE, DigiKey
+  Product Information V4 (OAuth2 `client_credentials` +
+  `POST /products/v4/search/keyword`) and generic URL/JSON providers (placeholders `{query}`,
+  `{api_key}`, `{username}`, `{email}`; HTTP Basic and/or `X-API-Key` header). Returns normalized
+  results with provider, price, stock, SKU, status and datasheet/footprint/3D/pinout availability.
+- **`tecnokey-cse`**: uses the public search catalog and the authenticated download endpoint of
+  the official Library Loader (credentials only in the HTTP Basic header, never in URLs); no
+  scraping or CAPTCHA/authentication bypass. If the account or service is unavailable, manual ZIP
+  import remains available.
+- **Desktop**: `desktop/src-tauri/src/lib.rs` exposes Tauri commands;
+  `desktop/frontend/src/App.svelte` implements the UI.
 
-## Requisitos
+## Requirements
 
-- **Rust** 1.92 o superior (probado con 1.98.1) y Cargo.
-- **Node.js** 22.12+ (probado con 24.19.0) y npm para el frontend.
-- **Linux (Arch/CachyOS)**: dependencias típicas de Tauri/WebKitGTK (por ejemplo `base-devel`,
+- **Rust** 1.92 or newer (tested with 1.98.1) and Cargo.
+- **Node.js** 22.12+ (tested with 24.19.0) and npm for the frontend.
+- **Linux (Arch/CachyOS):** typical Tauri/WebKitGTK dependencies (for example `base-devel`,
   `rust`, `nodejs`, `npm`, `gtk3`, `webkit2gtk-4.1`, `librsvg`, `openssl`, `curl`, `wget`, `file`,
-  `dbus`; los nombres exactos pueden variar según la versión de los repositorios). En Debian/Ubuntu:
+  `dbus`; exact package names may vary). On Debian/Ubuntu:
   `build-essential curl wget file libssl-dev libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev
-  libayatana-appindicator3-dev librsvg2-dev`. El acceso al gestor de credenciales del sistema
-  requiere una sesión de escritorio con Secret Service/Keychain/Credential Manager activos.
-- **KiCad (opcional)**: `kicad` y `kicad-cli` se detectan en `PATH`. No son necesarios para buscar,
-  catalogar ni preparar archivos; se usan para abrir el proyecto/visor 3D y validar bibliotecas.
-- No se requiere Python ni ningún plugin de KiCad.
+  libayatana-appindicator3-dev librsvg2-dev`. System credential-store access requires a desktop
+  session with Secret Service/Keychain/Credential Manager active.
+- **KiCad (optional):** `kicad` and `kicad-cli` are detected in `PATH`. They are not required for
+  searching, cataloging or preparing files; they are used to open the project/3D viewer and
+  validate libraries.
+- Python and KiCad plugins are not required.
 
-## Instalación
+## Installation
 
-### Desde un paquete generado localmente (Linux)
+### From locally generated Linux packages
 
 ```bash
-# CLI + escritorio en un tar.gz (generado con scripts/package-linux.sh)
-tar -xzf dist/linux/tecnokey-desktop-2.0.0-linux-x86_64-unknown-linux-gnu.tar.gz
-install -Dm755 tecnokey-desktop-2.0.0/bin/tecnokey ~/.local/bin/tecnokey
-install -Dm755 tecnokey-desktop-2.0.0/bin/tecnokey-desktop ~/.local/bin/tecnokey-desktop
-install -Dm644 packaging/com.tecnokey.desktop.desktop ~/.local/share/applications/
-install -Dm644 desktop/src-tauri/icons/128x128.png ~/.local/share/icons/hicolor/128x128/apps/tecnokey-desktop.png
+# CLI + desktop app in a tar.gz (generated with scripts/package-linux.sh)
+tar -xzf dist/linux/kiparthub-desktop-2.0.0-linux-x86_64-unknown-linux-gnu.tar.gz
+install -Dm755 kiparthub-desktop-2.0.0/bin/kiparthub ~/.local/bin/kiparthub
+install -Dm755 kiparthub-desktop-2.0.0/bin/kiparthub-desktop ~/.local/bin/kiparthub-desktop
+install -Dm644 packaging/com.kiparthub.desktop.desktop ~/.local/share/applications/
+install -Dm644 desktop/src-tauri/icons/128x128.png ~/.local/share/icons/hicolor/128x128/apps/kiparthub-desktop.png
 
-# Paquete Arch/CachyOS local (generado con scripts/package-arch.sh)
-sudo pacman -U dist/arch/tecnokey-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst
+# Local Arch/CachyOS package (generated with scripts/package-arch.sh)
+sudo pacman -U dist/arch/kiparthub-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst
 
-# Paquete Debian/Ubuntu generado por Tauri
-sudo dpkg -i "target/release/bundle/deb/TecnoKey Desktop_2.0.0_amd64.deb"
+# Debian/Ubuntu package generated by Tauri
+sudo dpkg -i "target/release/bundle/deb/KiparThub Desktop_2.0.0_amd64.deb"
 ```
 
-### CLI desde el código fuente
+### CLI from source
 
 ```bash
 cargo install --path crates/tecnokey-cli
-tecnokey --version
+kiparthub --version
 ```
 
-### Escritorio desde el código fuente
+### Desktop app from source
 
 ```bash
 cd desktop/frontend && npm ci && npm run build && cd ../..
-# Binario release con el frontend embebido (sin generar instaladores)
+# Release binary with embedded frontend (no installers)
 cd desktop && ./frontend/node_modules/.bin/tauri build --no-bundle && cd ..
-./target/release/tecnokey-desktop
-# o desde el directorio desktop:
+./target/release/kiparthub-desktop
+# or from the desktop directory:
 cd desktop && ./frontend/node_modules/.bin/tauri dev
 ```
 
-## Compilación
+## Building
 
 ```bash
 # Frontend
@@ -171,187 +180,182 @@ npm run check     # svelte-check
 npm run build
 cd ../..
 
-# Backend, CLI y pruebas
-cargo build --release -p tecnokey-cli
+# Backend, CLI and tests
+cargo build --release -p kiparthub-cli
 cargo test --workspace
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 
-# Binario de escritorio release con frontend embebido (sin instaladores)
+# Release desktop binary with embedded frontend (no installers)
 cd desktop && ./frontend/node_modules/.bin/tauri build --no-bundle
 
-# Instaladores/bundles Tauri solo bajo petición (config en desktop/src-tauri/tauri.conf.json)
+# Tauri installers/bundles only when explicitly requested
 cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb
 ```
 
-El frontend compilado se embebe en el binario de escritorio mediante `frontendDist`
-(`desktop/frontend/dist`) **solo si se activa el feature `custom-protocol` de Tauri**, cosa que
-hace `tauri build --no-bundle` (o `cargo build --release -p tecnokey-desktop --features tauri/custom-protocol`).
-**No uses `cargo build --release -p tecnokey-desktop` a secas**: en Tauri 2 compila sin ese feature,
-la ventana intenta cargar `devUrl` (`http://localhost:1420`) y queda en blanco con
-`Could not connect to localhost: Connection refused`. Para desarrollo con recarga se usa
-`tauri dev`.
+The compiled frontend is embedded into the desktop binary through `frontendDist`
+(`desktop/frontend/dist`) **only when Tauri's `custom-protocol` feature is enabled**, which
+`tauri build --no-bundle` does (or `cargo build --release -p kiparthub-desktop --features
+tauri/custom-protocol`). **Do not run `cargo build --release -p kiparthub-desktop` alone**: in
+Tauri 2 it builds without that feature, so the window tries to load `devUrl`
+(`http://localhost:1420`) and shows a blank page with `Could not connect to localhost: Connection
+refused`. For development with reload use `tauri dev`.
 
-## Uso de la aplicación de escritorio
+## Desktop app usage
 
-1. **Inicio**: abre un proyecto por carpeta o por `.kicad_pro`, consulta recientes, crea un
-   **proyecto KiCad en blanco** indicando nombre y carpeta destino (con sus archivos KiCad base y
-   la biblioteca local `tecnokey` asociada) y valida la estructura del proyecto.
-2. **Buscar**: escribe referencia o palabra clave, fabricante opcional, modo y límite (1–50).
-   Filtros por estado comercial, stock, datasheet y recursos CAD; ordenación por relevancia,
-   estado, disponibilidad o recursos. Muestra avisos de resultados ocultos por los filtros.
-   El botón de cancelar detiene la búsqueda en curso.
-3. **Detalles**: encapsulado, stock, precio, escalas, plazo de entrega, enlaces, atributos
-   técnicos, fuente/fecha del estado y alternativas verificadas. La API de Mouser no entrega CAD;
-   prepara la importación y adjunta un ZIP de CSE si lo tienes.
-4. **Component Search Engine**: busca en el catálogo público de CSE, selecciona un componente y
-   pulsa **Descargar ZIP KiCad e importar** (requiere cuenta CSE guardada y proyecto abierto).
-   TecnoKey descarga el ZIP autenticado, valida sus recursos, convierte automáticamente huellas
-   KiCad 5 y abre la vista previa de importación.
-5. **Importar**: revisa recursos detectados, vista previa de pads de la huella, lista de pines del
-   símbolo, licencia, advertencias y conflictos. Pulsa **Actualizar vista previa** y luego
-   **Importar al proyecto**. Se muestran los archivos a crear, modificar y las copias
-   `.tecnokey.bak`; los estados desaconsejados y licencias restrictivas requieren confirmación
-   explícita.
-6. **BOM**: pulsa **Generar BOM desde esquemático** para leer los componentes del `.kicad_sch`
-   (también sigue hojas jerárquicas), agrupar referencias equivalentes y calcular cantidades.
-   La tabla editable incluye referencias, cantidad, valor, footprint, fabricante, MPN, **precio
-   unitario, moneda, total**, **Mouser (disponible, stock, SKU, estado, URL)**, descripción,
-   datasheet y proveedor; permite añadir/eliminar filas, cargar un CSV existente y guardar el CSV
-   (por defecto `BOM.csv` en el proyecto, con respaldo `.tecnokey.bak`). El botón **Consultar
-   Mouser (precio/stock/URL)** busca cada fila por SKU o MPN y rellena la escala de precio según
-   la cantidad, stock, estado, disponibilidad, SKU y URL. **Totalizar** recalcula el total por
-   línea (cantidad × precio unitario) y el cuadro **Total de componentes** muestra la suma por
-   moneda; si editas cantidad o precio aparece un aviso de totales desactualizados hasta pulsar
-   **Totalizar**. **Añadir al proyecto los que falten (CSE)** lee la BOM/esquemático, omite los
-   componentes que ya están en el proyecto y descarga/importa los faltantes desde Component
-   Search Engine. Editar la BOM no modifica el esquemático ni la placa.
-7. **Biblioteca**: componentes importados del proyecto, validación del proyecto, validación de
-   una huella/modelo 3D y apertura del proyecto en KiCad o de su carpeta.
-8. **Historial**: importaciones registradas en SQLite.
-9. **Proveedores**: formulario para crear/editar/eliminar proveedores (nombre, tipo, URL,
-   username, email, contraseña, API key, habilitado y capacidades datasheet/huella/3D/pinout).
-   Los secretos se almacenan cifrados en SQLite y no se muestran al editar (dejar vacío conserva el
-   valor actual). Debajo incluye el **Buscador de proveedores** con combo de proveedor
-   («Todos los proveedores» incluido), filtros por recurso y tabla de resultados por proveedor;
-   si existe una BOM en el proyecto (`BOM.csv`) o cargada en la app, se actualiza automáticamente
-   la fila correspondiente con el mejor resultado (precio, stock, SKU, estado, disponibilidad, URL
-   y datasheet). Sobre la tabla hay casillas por proveedor (seleccionar/deseleccionar todos sus
-   elementos importables) y una casilla por resultado; **Importar seleccionados** descarga e
-   importa al proyecto abierto el ZIP KiCad de CSE o los metadatos/datasheet disponibles de los
-   demás proveedores, mostrando el resultado por elemento. Si un MPN aparece en varios proveedores
-   seleccionados se importa una vez y se prioriza el proveedor con CAD descargable.
-10. **Configuración**: clave de Mouser, cuenta de Component Search Engine (email/contraseña),
-    rutas de configuración/caché/datos, limpiar caché (no borra recursos de proyectos) y estado de
-    KiCad.
-11. **Cerrar aplicación**: botón ✕ en la barra superior para cerrar TecnoKey Desktop.
-8. **Vigilancia de Descargas** (opcional, desactivada por defecto): al activarla sondea la carpeta
-   elegida; solo notifica ZIP compatibles que permanecen estables en dos sondeos y pide
-   confirmación antes de abrir la importación.
+1. **Home:** open a project by folder or `.kicad_pro`, view recent projects, create a **blank KiCad
+   project** with a name and destination folder (base KiCad files and the local `tecnokey` library),
+   and validate the project structure.
+2. **Search:** enter a part number or keyword, optional manufacturer, mode and limit (1–50). Filter
+   by lifecycle status, stock, datasheet and CAD resources; sort by relevance, status,
+   availability or resources. Hidden-result notices are shown. Cancel stops the current search.
+3. **Details:** package, stock, price breaks, lead time, links, technical attributes, status
+   source/date and verified alternatives. Mouser Search API does not provide CAD; prepare the
+   import and attach a CSE ZIP if available.
+4. **Component Search Engine:** search the public CSE catalog, select a part and click **Download
+   KiCad ZIP and import** (requires saved CSE account and an open project). KiparThub downloads
+   the authenticated ZIP, validates its resources, automatically converts KiCad 5 footprints and
+   opens the import preview.
+5. **Import:** review detected resources, footprint pad preview, symbol pin list, license, warnings
+   and conflicts. Click **Refresh preview**, then **Import into project**. Files to create/modify
+   and `.tecnokey.bak` backups are shown; undesirable lifecycle states and restrictive licenses
+   require explicit confirmation.
+6. **BOM:** click **Generate BOM from schematic** to read `.kicad_sch` components (hierarchical
+   sheets included), group equivalent references and compute quantities. The editable table
+   includes references, quantity, value, footprint, manufacturer, MPN, **unit price, currency,
+   total**, **Mouser (availability, stock, SKU, status, URL)**, description, datasheet and
+   supplier; rows can be added/removed, an existing CSV loaded and the CSV saved (default
+   `BOM.csv` in the project, with `.tecnokey.bak` backup). **Query Mouser (price/stock/URL)** looks
+   up each row by SKU or MPN and fills the quantity tier price, stock, status, availability, SKU
+   and URL. **Totalize** recalculates each line total (quantity × unit price) and the
+   **Component total** box shows sums per currency; editing quantity or price marks totals stale
+   until **Totalize** is clicked. **Add missing components (CSE)** reads the BOM/schematic, skips
+   parts already in the project and downloads/imports the rest from Component Search Engine.
+   Editing the BOM does not modify the schematic or PCB.
+7. **Library:** imported project components, project validation, footprint/3D validation and
+   opening the project in KiCad or its folder.
+8. **History:** imports recorded in SQLite.
+9. **Providers:** form to create/edit/delete providers (name, type, URL, username, email, password,
+   API key, enabled and datasheet/footprint/3D/pinout capabilities). Secrets are encrypted in
+   SQLite and never shown when editing (leaving a field blank keeps the current value). Below is
+   the **Provider search** with provider combo (“All providers” included), resource filters and
+   per-provider results table; if a BOM exists in the project (`BOM.csv`) or is loaded in the app,
+   the matching row is automatically updated with the best result (price, stock, SKU, status,
+   availability, URL and datasheet). The results table has provider checkboxes
+   (select/deselect all importable items) and per-result checkboxes; **Import selected** downloads
+   and imports the CSE KiCad ZIP or the available metadata/datasheet from other providers into the
+   open project, showing per-item results. When an MPN appears in several selected providers it is
+   imported once and the provider with downloadable CAD is preferred.
+10. **Settings:** Mouser key, Component Search Engine account (email/password), config/cache/data
+    paths, clear cache (does not delete project resources) and KiCad status.
+11. **Close app:** ✕ button in the top bar closes KiparThub Desktop.
+12. **Downloads watcher** (optional, disabled by default): polls the chosen folder; only notifies
+    about compatible ZIPs that remain stable across two polls and asks for confirmation before
+    opening the import.
 
-## Uso de la CLI
+## CLI usage
 
 ```bash
-tecnokey --help
-tecnokey --version
+kiparthub --help
+kiparthub --version
 
-# Búsqueda (Mouser)
-tecnokey search NE555P --provider mouser
-tecnokey search "LDO 3.3V" --manufacturer "Texas Instruments" --mode keyword
-tecnokey search NE555P --show-warnings --require datasheet --stock --sort lifecycle
-tecnokey search NE555P --json
-tecnokey search 2N7002P --provider cse   # búsqueda pública en Component Search Engine
-tecnokey cse search 2N7002P --json
+# Search (Mouser)
+kiparthub search NE555P --provider mouser
+kiparthub search "LDO 3.3V" --manufacturer "Texas Instruments" --mode keyword
+kiparthub search NE555P --show-warnings --require datasheet --stock --sort lifecycle
+kiparthub search NE555P --json
+kiparthub search 2N7002P --provider cse   # public Component Search Engine catalog
+kiparthub cse search 2N7002P --json
 
-# Cuenta CSE y descarga autenticada del ZIP KiCad
-printf 'TU_CONTRASEÑA_CSE' | tecnokey config set-cse --email usuario@example.com
-tecnokey cse test
-tecnokey cse download 423264 --project /ruta/proyecto --mpn 2N7002P --no-download
-tecnokey cse download 423264 --project /ruta/proyecto --mpn 2N7002P --dry-run --json
-tecnokey config clear-cse
+# CSE account and authenticated KiCad ZIP download
+printf 'TU_CONTRASEÑA_CSE' | kiparthub config set-cse --email usuario@example.com
+kiparthub cse test
+kiparthub cse download 423264 --project /ruta/proyecto --mpn 2N7002P --no-download
+kiparthub cse download 423264 --project /ruta/proyecto --mpn 2N7002P --dry-run --json
+kiparthub config clear-cse
 
-# Buscar e importar un resultado (índice 1-based), adjuntando un ZIP CAD
-tecnokey import NE555P --project ~/mi-proyecto --cad ~/Descargas/LIB_NE555P.zip
-tecnokey import NE555P --project ~/mi-proyecto --show-warnings --index 1 --confirm
-tecnokey import LM358 --project ~/mi-proyecto --dry-run --json
+# Search and import a result (1-based index), attaching a CAD ZIP
+kiparthub import NE555P --project ~/mi-proyecto --cad ~/Descargas/LIB_NE555P.zip
+kiparthub import NE555P --project ~/mi-proyecto --show-warnings --index 1 --confirm
+kiparthub import LM358 --project ~/mi-proyecto --dry-run --json
 
-# Importación manual de ZIP, archivos sueltos o carpeta .pretty
-tecnokey import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project examples/proyecto-ejemplo --dry-run
-tecnokey import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project /ruta/proyecto
-tecnokey import-file huella.kicad_mod simbolo.kicad_sym --project /ruta/proyecto --mpn MI-REF
+# Manual import of ZIP, loose files or .pretty folder
+kiparthub import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project examples/proyecto-ejemplo --dry-run
+kiparthub import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project /ruta/proyecto
+kiparthub import-file huella.kicad_mod simbolo.kicad_sym --project /ruta/proyecto --mpn MI-REF
 
-# BOM desde el esquemático (CSV compatible con KiCad)
-tecnokey bom --project ~/mi-proyecto --output BOM.csv
-tecnokey bom --project ~/mi-proyecto --schematic ~/mi-proyecto/mi-proyecto.kicad_sch --json
-tecnokey bom --project ~/mi-proyecto --lookup-mouser --output BOM.csv
+# BOM from schematic (KiCad-compatible CSV)
+kiparthub bom --project ~/mi-proyecto --output BOM.csv
+kiparthub bom --project ~/mi-proyecto --schematic ~/mi-proyecto/mi-proyecto.kicad_sch --json
+kiparthub bom --project ~/mi-proyecto --lookup-mouser --output BOM.csv
 
-# Validación
-tecnokey validate-project --project ~/mi-proyecto --json
-tecnokey validate-3d huella.kicad_mod --model modelo.step --json
+# Validation
+kiparthub validate-project --project ~/mi-proyecto --json
+kiparthub validate-3d huella.kicad_mod --model modelo.step --json
 
-# Inspección, catálogo e historial
-tecnokey component inspect examples/fixtures/LIB_DEMO-REG-3V3.zip --json
-tecnokey project list
-tecnokey project create --parent ~/proyectos --name MiProyecto --json
-tecnokey project components --project ~/mi-proyecto
-tecnokey history --limit 20
+# Inspection, catalog and history
+kiparthub component inspect examples/fixtures/LIB_DEMO-REG-3V3.zip --json
+kiparthub project list
+kiparthub project create --parent ~/proyectos --name MiProyecto --json
+kiparthub project components --project ~/mi-proyecto
+kiparthub history --limit 20
 
-# Configuración y caché (credenciales cifradas en SQLite global)
-tecnokey config status
-printf 'TU_CLAVE' | tecnokey config set-key          # guarda cifrada en SQLite
-tecnokey config set-key --key TU_CLAVE               # alternativa no interactiva
-tecnokey config set-cse --email usuario@example.com  # contraseña por stdin o --password
-tecnokey config clear-key
-tecnokey config clear-cse
-tecnokey config clear-cache
+# Configuration and cache (credentials encrypted in global SQLite)
+kiparthub config status
+printf 'TU_CLAVE' | kiparthub config set-key          # encrypted in SQLite
+kiparthub config set-key --key TU_CLAVE               # non-interactive alternative
+kiparthub config set-cse --email usuario@example.com  # password via stdin or --password
+kiparthub config clear-key
+kiparthub config clear-cse
+kiparthub config clear-cache
 
-# Abrir el binario de escritorio compilado
-tecnokey desktop
+# Open the compiled desktop binary
+kiparthub desktop
 ```
 
-### Códigos de salida
+### Exit codes
 
-| Código | Significado |
+| Code | Meaning |
 | --- | --- |
-| `0` | Éxito |
-| `1` | Error general (red, proveedor, validación, proyecto, configuración) |
-| `2` | Índice/rango inválido en `import` |
-| `3` | Confirmación requerida para estado comercial desaconsejado (`--confirm`) |
-| `4` | Licencia restrictiva (`--allow-restricted-license`) |
+| `0` | Success |
+| `1` | General error (network, provider, validation, project, configuration) |
+| `2` | Invalid index/range in `import` |
+| `3` | Confirmation required for undesirable lifecycle status (`--confirm`) |
+| `4` | Restrictive license (`--allow-restricted-license`) |
 
-### Compatibilidad de comandos
+### Command compatibility
 
-La CLI mantiene los comandos y opciones principales de la CLI histórica de TecnoKey
-(`search`, `import`, `import-file`, `validate-project`, `validate-3d`, `config`, `--json`,
-`--dry-run`, `--confirm`, `--allow-restricted-license`, variables de entorno y códigos de salida),
-y añade `component inspect`, `project list`, `project components`, `history`,
-`config set-key|clear-key|clear-cache|set-cse|clear-cse`, `cse search|test|download` y `desktop`.
-`tecnokey search --provider cse` realiza la búsqueda pública del catálogo CSE; para descargar el
-ZIP KiCad autenticado usa `tecnokey cse download` o la interfaz de escritorio.
+The CLI keeps the main commands and options of the historical KiparThub/TecnoKey CLI (`search`,
+`import`, `import-file`, `validate-project`, `validate-3d`, `config`, `--json`, `--dry-run`,
+`--confirm`, `--allow-restricted-license`, environment variables and exit codes) and adds
+`component inspect`, `project list`, `project create`, `project components`, `history`,
+`config set-key|clear-key|clear-cache|set-cse|clear-cse`, `cse search|test|download` and `desktop`.
+`kiparthub search --provider cse` performs the public CSE catalog search; to download the
+authenticated KiCad ZIP use `kiparthub cse download` or the desktop UI.
 
-`validate-project` acepta tanto la estructura de datasheets heredada
-`datasheets/<Fabricante>/<Referencia>/<archivo>.pdf` como la nueva
-`datasheets/<Fabricante>/<Referencia>.pdf`.
+`validate-project` accepts both the legacy datasheet layout
+`datasheets/<Manufacturer>/<Part>/<file>.pdf` and the current
+`datasheets/<Manufacturer>/<Part>.pdf`.
 
-## Configuración de Mouser y Component Search Engine
+## Mouser and Component Search Engine credentials
 
-Orden de lectura de la clave de Mouser:
+Mouser API key lookup order:
 
-1. Variables de entorno `TECNOKEY_MOUSER_API_KEY`, `MOUSER_API_KEY` (o el alias histórico
+1. Environment variables `TECNOKEY_MOUSER_API_KEY`, `MOUSER_API_KEY` (or legacy alias
    `MOUSER_APY_KEY`).
-2. **Base de datos SQLite global** (`~/.local/share/tecnokey/tecnokey.db` o `$TECNOKEY_DATA_DIR/tecnokey.db`),
-   tabla `app_credentials`, valor cifrado con AES-256-GCM. Es el almacenamiento principal al
-   guardar desde Configuración, la pestaña Proveedores o la CLI.
-3. Compatibilidad de lectura: gestor de credenciales del SO (`keyring`) y `config.json` con
-   permisos `0600` (si existen credenciales antiguas se migran automáticamente a SQLite al iniciar
-   la app o ejecutar `config status`, y se eliminan del archivo/keyring).
+2. **Global SQLite database** (`~/.local/share/tecnokey/tecnokey.db` or
+   `$TECNOKEY_DATA_DIR/tecnokey.db`), `app_credentials` table, value encrypted with AES-256-GCM.
+   This is the primary storage when saving from Settings, Providers or the CLI.
+3. Read-compatibility fallback: OS credential store (`keyring`) and `config.json` with `0600`
+   permissions (existing credentials are automatically migrated to SQLite on app startup or
+   `config status` and removed from the file/keyring).
 
-Las credenciales guardadas en SQLite se sincronizan con los proveedores sembrados `Mouser` y
-`Component Search Engine` de la tabla `providers`. La contraseña/API key nunca se muestra en la
-interfaz, CLI, logs, manifiestos ni caché.
+Credentials stored in SQLite are synchronized with the seeded `Mouser` and `Component Search
+Engine` providers in the `providers` table. Passwords/API keys are never shown in the UI, CLI, logs,
+manifests or cache.
 
-`TECNOKEY_CONFIG_DIR`, `TECNOKEY_CACHE_DIR` y `TECNOKEY_DATA_DIR` permiten aislar esas rutas
-(útil en pruebas). `config.example.json` muestra las opciones no secretas admitidas:
+`TECNOKEY_CONFIG_DIR`, `TECNOKEY_CACHE_DIR` and `TECNOKEY_DATA_DIR` isolate those paths (useful for
+tests). `config.example.json` shows the supported non-secret options:
 
 ```json
 {
@@ -362,117 +366,116 @@ interfaz, CLI, logs, manifiestos ni caché.
 }
 ```
 
-Cuenta de **Component Search Engine** (para descargar ZIP KiCad autenticados):
+**Component Search Engine** account (for authenticated KiCad ZIP downloads):
 
-- Se configura en **Configuración → Cuenta de Component Search Engine** o con
-  `tecnokey config set-cse --email …` (la contraseña se lee por stdin si no se pasa `--password`).
-- Orden de lectura: variables `TECNOKEY_CSE_EMAIL`/`TECNOKEY_CSE_PASSWORD` (o `CSE_EMAIL`/`CSE_PASSWORD`),
-  base de datos SQLite global (cifrada), gestor de credenciales del sistema operativo y, como
-  último recurso, `config.json` con permisos `0600` (migrado automáticamente a SQLite).
-- La contraseña solo viaja en la cabecera HTTP Basic al endpoint de descarga; nunca se incluye en
-  URLs ni en mensajes de error.
+- Configure in **Settings → Component Search Engine account** or with
+  `kiparthub config set-cse --email …` (password read from stdin unless `--password` is passed).
+- Lookup order: `TECNOKEY_CSE_EMAIL`/`TECNOKEY_CSE_PASSWORD` (or `CSE_EMAIL`/`CSE_PASSWORD`)
+  environment variables, encrypted global SQLite database, OS credential store and finally
+  `config.json` with `0600` permissions (automatically migrated to SQLite).
+- The password only travels in the HTTP Basic header to the download endpoint; it never appears in
+  URLs or error messages.
 
-Solicita una clave de Search API en <https://www.mouser.com/api-search/>. Los límites de Mouser
-son 50 resultados/llamada, 30 llamadas/minuto y 1000/día; TecnoKey aplica el máximo de 50, un
-limitador de 30/min y caché con caducidad.
+Request a Search API key at <https://www.mouser.com/api-search/>. Mouser limits are 50
+results/call, 30 calls/minute and 1000/day; KiparThub enforces the 50-result limit, a 30/min limiter
+and expiring cache.
 
-La clave nunca se escribe en texto plano en el código fuente, Git, SQLite, caché, manifiestos, `AGENTS.md`,
-proyectos KiCad, mensajes de error ni URLs mostradas (se redactan como `apiKey=***`).
+The key is never written in plain text to source code, Git, SQLite, cache, manifests, `AGENTS.md`,
+KiCad projects, error messages or displayed URLs (redacted as `apiKey=***`).
 
-## Importación desde Component Search Engine
+## Importing from Component Search Engine
 
-Component Search Engine (SamacSys) requiere una cuenta gratuita para descargar modelos y no
-publica una API REST abierta para terceros. TecnoKey Desktop integra el mismo flujo autorizado del
-Library Loader oficial:
+Component Search Engine (SamacSys) requires a free account to download models and does not publish
+an open REST API for third parties. KiparThub Desktop integrates the same authorized flow as the
+official Library Loader:
 
-1. Pestaña **Component Search Engine** (o `tecnokey search --provider cse` / `tecnokey cse search`):
-   búsqueda en el catálogo público (`alligatorHandler.php`), con MPN, fabricante, descripción,
-   encapsulado, datasheet, disponibilidad de 3D y `PartID`.
-2. Con la cuenta CSE guardada, **Descargar ZIP KiCad e importar** (`tecnokey cse download <PartID>`)
-   solicita el ZIP KiCad autenticado con HTTP Basic al endpoint del Library Loader
-   (`/ga/model.php?st=4&lt=4&partID=…`, identificadores KiCad de esquema PCB) y lo guarda en la
-   carpeta de datos de la aplicación.
-3. El ZIP se valida con las mismas reglas de seguridad que la importación manual, se clasifican
-   símbolo/huella/STEP/datasheet y se abre la vista previa de importación al proyecto.
-4. **Conversión automática KiCad 5:** si la huella tiene la cabecera legacy `(module ...)`, se
-   ejecuta `kicad-cli fp upgrade` cuando está disponible; si no, se reescribe la cabecera a
-   `(footprint ...)` manteniendo el resto del archivo (compatible con KiCad 6+). Las bibliotecas
-   `.lib` legadas se convierten con `kicad-cli sym upgrade`. Los PDF de instrucciones como
-   `How_To_Use_Models.pdf` se omiten como datasheet.
-5. Alternativa manual: abrir la web oficial <https://componentsearchengine.com/>, descargar el ZIP
-   KiCad e importarlo con **Importar** / `tecnokey import-file`; la vigilancia opcional de
-   Descargas (desactivada por defecto) notifica ZIP compatibles estables y pide confirmación.
+1. **Component Search Engine** tab (or `kiparthub search --provider cse` / `kiparthub cse search`):
+   public catalog search (`alligatorHandler.php`) with MPN, manufacturer, description, package,
+   datasheet, 3D availability and `PartID`.
+2. With saved CSE account, **Download KiCad ZIP and import** (`kiparthub cse download <PartID>`)
+   requests the authenticated KiCad ZIP with HTTP Basic from the Library Loader endpoint
+   (`/ga/model.php?st=4&lt=4&partID=…`, KiCad schematic/PCB tool IDs) and saves it in the app data
+   folder.
+3. The ZIP is validated with the same security rules as manual import, symbol/footprint/STEP/
+   datasheet are classified, and the project import preview opens.
+4. **Automatic KiCad 5 conversion:** if the footprint uses the legacy `(module ...)` header,
+   `kicad-cli fp upgrade` runs when available; otherwise the header is rewritten to
+   `(footprint ...)` while preserving the rest of the file (KiCad 6+ compatible). Legacy `.lib`
+   libraries use `kicad-cli sym upgrade`. Instruction PDFs such as `How_To_Use_Models.pdf` are
+   skipped as datasheets.
+5. Manual fallback: open the official site <https://componentsearchengine.com/>, download the
+   KiCad ZIP and import it with **Import** / `kiparthub import-file`; the optional Downloads watcher
+   (disabled by default) notifies about stable compatible ZIPs and asks for confirmation.
 
-El botón **Probar conexión** de Configuración y `tecnokey cse test` verifican la cuenta descargando
-un ZIP KiCad de prueba y validándolo. La integración no hace scraping de la web ni elude
-CAPTCHA/autenticación; requiere que el usuario tenga una cuenta CSE válida y acepte sus términos.
-Si el endpoint o el formato cambian, la importación manual del ZIP sigue disponible.
+The **Test connection** button in Settings and `kiparthub cse test` verify the account by
+downloading and validating a small test KiCad ZIP. The integration does not scrape the website or
+bypass CAPTCHA/authentication; it requires a valid user CSE account and acceptance of CSE terms. If
+the endpoint or format changes, manual ZIP import remains available.
 
-## Gestión de proyectos KiCad
+## KiCad project management
 
-- Creación de proyecto en blanco: desde **Inicio → Crear proyecto KiCad en blanco** o con
-  `tecnokey project create --parent <carpeta> --name <nombre>`. Crea `<carpeta>/<nombre>/` con
-  `<nombre>.kicad_pro`, `<nombre>.kicad_sch`, `<nombre>.kicad_pcb`, `sym-lib-table`,
-  `fp-lib-table` (entrada `tecnokey` con `${KIPRJMOD}`), `libraries/symbols/TecnoKey.kicad_sym`,
+- Blank project creation: from **Home → Create blank KiCad project** or
+  `kiparthub project create --parent <folder> --name <name>`. Creates `<folder>/<name>/` with
+  `<name>.kicad_pro`, `<name>.kicad_sch`, `<name>.kicad_pcb`, `sym-lib-table`, `fp-lib-table`
+  (`tecnokey` entry using `${KIPRJMOD}`), `libraries/symbols/TecnoKey.kicad_sym`,
   `libraries/footprints/TecnoKey.pretty/`, `libraries/3dmodels/`, `datasheets/`,
-  `.tecnokey/manifest.json` y `AGENTS.md`; rechaza nombres inválidos y carpetas existentes.
-
-- Selección por carpeta o por archivo `.kicad_pro`; se detectan `.kicad_sch`, `.kicad_pcb`,
-  `sym-lib-table`, `fp-lib-table`, `AGENTS.md` y `.tecnokey/manifest.json`.
-- Estructura creada dentro del proyecto:
+  `.tecnokey/manifest.json` and `AGENTS.md`; invalid names and existing folders are rejected.
+- Select by folder or `.kicad_pro` file; `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`,
+  `fp-lib-table`, `AGENTS.md` and `.tecnokey/manifest.json` are detected.
+- Structure created inside the project:
 
 ```
-proyecto/
+project/
 ├── libraries/
 │   ├── symbols/TecnoKey.kicad_sym
 │   ├── footprints/TecnoKey.pretty/<MPN>.kicad_mod
 │   └── 3dmodels/<MPN>.step | .stp | .wrl
-├── datasheets/<Fabricante>/<MPN>.pdf
-├── sym-lib-table          # entrada "tecnokey" con ${KIPRJMOD}
-├── fp-lib-table           # entrada "tecnokey" con ${KIPRJMOD}
-├── AGENTS.md              # sección gestionada entre marcadores
+├── datasheets/<Manufacturer>/<MPN>.pdf
+├── sym-lib-table          # "tecnokey" entry using ${KIPRJMOD}
+├── fp-lib-table           # "tecnokey" entry using ${KIPRJMOD}
+├── AGENTS.md              # managed section between markers
 └── .tecnokey/manifest.json
 ```
 
-- Solo se actualiza la entrada `tecnokey` en las tablas y el bloque entre marcadores de
-  `AGENTS.md`; las entradas ajenas y el texto del usuario se conservan.
-- Antes de escribir se calcula un plan en memoria (archivos a crear/modificar y conflictos) y se
-  muestra en la interfaz/CLI (`--dry-run`). Las copias de archivos existentes usan
-  `.tecnokey.bak` y las escrituras son atómicas (`.tecnokey.tmp` + renombrado).
-- No se modifica automáticamente el esquemático ni la placa ni bibliotecas globales de KiCad.
-- La deduplicación usa el MPN normalizado; reimportar actualiza sin duplicar símbolos, huellas,
-  tablas, secciones de `AGENTS.md` ni manifiesto.
-- Todas las rutas de proyecto usan `${KIPRJMOD}`; mover el proyecto conserva la validez.
+- Only the `tecnokey` entry in library tables and the block between `AGENTS.md` markers are
+  updated; foreign entries and user text are preserved.
+- Before writing, a plan is computed in memory (files to create/modify and conflicts) and shown in
+  the UI/CLI (`--dry-run`). Backups use `.tecnokey.bak` and writes are atomic (`.tecnokey.tmp` +
+  rename).
+- The schematic, PCB and global KiCad libraries are never modified automatically.
+- Deduplication uses normalized MPN; re-importing updates without duplicating symbols, footprints,
+  tables, `AGENTS.md` sections or manifest entries.
+- All project paths use `${KIPRJMOD}`; moving the project keeps it valid.
 
 ## Datasheets
 
-- Se descargan desde la URL autorizada proporcionada por Mouser o el archivo local.
-- Se valida respuesta HTTP, límite de tamaño (`max_download_mb`), firma `%PDF-` y cierre `%%EOF`.
-- Se organizan en `datasheets/<Fabricante>/<Referencia>.pdf`; si ya existe un PDF válido se
-  reutiliza sin duplicar (también se reconoce la estructura heredada
-  `datasheets/<Fabricante>/<Referencia>/<archivo>.pdf`).
-- Se conserva la URL original en el manifiesto, la propiedad `Datasheet` del símbolo y
-  `Datasheet Local` para la ruta portable; el manifiesto registra la fecha de descarga.
-- Si la descarga o validación falla, se conserva la URL y se muestra un aviso para reintentar.
+- Downloaded from the authorized URL provided by Mouser or a local file.
+- HTTP response, size limit (`max_download_mb`), `%PDF-` signature and `%%EOF` end marker are
+  validated.
+- Stored in `datasheets/<Manufacturer>/<Part>.pdf`; an existing valid PDF is reused (the legacy
+  `datasheets/<Manufacturer>/<Part>/<file>.pdf` layout is also recognized).
+- The original URL is stored in the manifest, the symbol `Datasheet` property and
+  `Datasheet Local` for the portable path; the manifest records the download date.
+- If download or validation fails, the URL is preserved and a warning is shown for retry.
 
-## Modelos 3D
+## 3D models
 
-- Se aceptan STEP/STP y WRL; si el ZIP trae ambos se prioriza STEP.
-- Se guardan en `libraries/3dmodels/` y la huella los referencia con
+- STEP/STP and WRL are accepted; if a ZIP contains both, STEP is preferred.
+- Stored in `libraries/3dmodels/` and referenced by footprints with
   `${KIPRJMOD}/libraries/3dmodels/...`.
-- Comprobaciones: existencia, cabecera/cierre de formato, ruta portable, escala 1:1, rotación en
-  múltiplos de 90°, desplazamiento frente a los pads y dimensiones STEP aproximadas
-  (`CARTESIAN_POINT`). La orientación correcta solo puede confirmarla el usuario en el visor 3D
-  de KiCad (o con una revisión CAD); TecnoKey no lo afirma.
-- Puede importarse un componente sin modelo 3D con advertencia; no se inventan modelos aproximados
-  ni se presentan como oficiales.
-- La interfaz permite abrir el proyecto en KiCad si está instalado; KiCad no es obligatorio para
-  gestionar el catálogo y los archivos.
+- Checks: existence, format header/end, portable path, 1:1 scale, rotation multiples of 90°,
+  offset relative to pads and approximate STEP dimensions (`CARTESIAN_POINT`). Correct orientation
+  can only be confirmed by the user in the KiCad 3D viewer (or a CAD review); KiparThub does not
+  claim it.
+- A component can be imported without a 3D model with a warning; approximate models are never
+  invented or presented as official.
+- The UI can open the project in KiCad when installed; KiCad is not required to manage the catalog
+  and files.
 
-## AGENTS.md del proyecto KiCad
+## KiCad project AGENTS.md
 
-TecnoKey genera o actualiza `AGENTS.md` en la raíz del proyecto KiCad, preservando el contenido
-del usuario y reemplazando solo el bloque:
+KiparThub creates or updates `AGENTS.md` at the root of the KiCad project, preserving user content
+and replacing only this block:
 
 ```markdown
 <!-- TECNOKEY-PLUGIN:START -->
@@ -480,16 +483,15 @@ del usuario y reemplazando solo el bloque:
 <!-- TECNOKEY-PLUGIN:END -->
 ```
 
-Incluye descripción del proyecto, estructura, convenciones de nombres, fuentes y licencias,
-instrucciones y restricciones para modificar archivos KiCad, procedimiento de actualización y
-catálogo con estado comercial, fuentes, datasheets, modelos 3D, licencias y advertencias.
-Si los marcadores están dañados o duplicados, la operación se aborta **antes de escribir** y se
-informa del problema; no se incluyen credenciales.
+It includes project description, structure, naming conventions, sources and licenses, instructions
+and restrictions for modifying KiCad files, update procedure and a catalog with lifecycle status,
+sources, datasheets, 3D models, licenses and warnings. If markers are malformed or duplicated, the
+operation aborts **before writing** and reports the issue; no credentials are included.
 
-No confundir este archivo generado con el `AGENTS.md` del repositorio de TecnoKey, que contiene
-instrucciones de desarrollo.
+Do not confuse this generated file with the KiparThub repository `AGENTS.md`, which contains
+development instructions.
 
-## Pruebas
+## Tests
 
 ```bash
 cargo fmt --all -- --check
@@ -498,80 +500,81 @@ cargo test --workspace
 cd desktop/frontend && npm run check && npm run build && cd ../..
 ```
 
-La batería Rust cubre, entre otros:
+The Rust test suite covers, among others:
 
-- Mouser con HTTP simulado: endpoints, parseo, precios, stock, estado comercial, stock≠activo,
-  errores de clave sin fuga, caché, reintentos, cancelación y alternativas.
-- Formatos KiCad: S-expressions, símbolos, huellas, tablas, pines/pads, `AGENTS.md`.
-- ZIP maliciosos (traversal, absolutas, symlinks, zip bombs, tamaños), `.pretty`, licencias
-  restrictivas.
-- Importación completa, dry-run, backups, preservación, idempotencia, proyecto movido, manifiesto.
-- Datasheets (firma/EOF, dedupe, heredado), modelos 3D (STEP/WRL, escala, rotación, offset).
-- Component Search Engine: parseo de búsqueda pública, cabecera Basic y ausencia de credenciales
-  en URL, mapeo de 401/errores, ZIP válido/no ZIP, prueba de cuenta y configuración 0600.
-- Conversión automática KiCad 5: huella legacy `module` con/sin `kicad-cli`, importación real del
-  ZIP `LIB_2N7002P.zip` y exportación SVG con `kicad-cli`.
-- Proveedores: migración SQLite, secretos cifrados AES-256-GCM, actualización conservando secretos
-  al dejar campos vacíos, búsqueda genérica con Basic/API key y filtros de recursos, búsqueda
-  Mouser normalizada, DigiKey con OAuth2 + búsqueda por palabra clave simulados (sin red real) y
-  proveedor deshabilitado/seleccionado.
-- BOM: lectura de esquemático y subhojas, agrupación de resistencias, unidades múltiples del mismo
-  símbolo, exclusión de símbolos de alimentación/`in_bom no`, CSV con comillas/comas, respaldo y
-  escritura atómica, y BOM del proyecto de ejemplo `U1 DEMO-REG-3V3`.
-- CLI: ayuda/versión, inspección, dry-run, importación, validación, historial, SQLite, creación de
-  proyecto en blanco, credenciales Mouser/CSE cifradas en SQLite global y migración desde
-  `config.json`, cuenta CSE sin fugar la contraseña y códigos de salida.
+- Mouser with simulated HTTP: endpoints, parsing, prices, stock, lifecycle status, stock≠active,
+  key errors without leakage, cache, retries, cancellation and alternatives.
+- KiCad formats: S-expressions, symbols, footprints, tables, pins/pads, `AGENTS.md`.
+- Malicious ZIPs (traversal, absolute paths, symlinks, zip bombs, sizes), `.pretty`, restrictive
+  licenses.
+- Full import, dry-run, backups, preservation, idempotence, moved project, manifest.
+- Datasheets (`%PDF`/EOF, dedupe, legacy layout), 3D models (STEP/WRL, scale, rotation, offset).
+- Component Search Engine: public search parsing, Basic header and no credentials in URL, 401/error
+  mapping, valid/non-ZIP, account test and 0600 configuration.
+- Automatic KiCad 5 conversion: legacy `module` footprint with/without `kicad-cli`, real import of
+  `LIB_2N7002P.zip` and SVG export with `kicad-cli`.
+- Providers: SQLite migrations, AES-256-GCM encrypted secrets, update preserving secrets when
+  fields are blank, generic provider with Basic/API key and resource filters, normalized Mouser
+  search, DigiKey OAuth2 + keyword search simulated (no real network), disabled/selected provider,
+  multi-provider batch import mapping and local library file checks.
+- BOM: schematic and sub-sheets, resistor grouping, multi-unit symbols, excluding power/`in_bom
+  no` symbols, CSV quoting/commas, backup and atomic write, example project BOM `U1
+  DEMO-REG-3V3`.
+- CLI: help/version, inspection, dry-run, import, validation, history, SQLite, blank project
+  creation, Mouser/CSE credentials encrypted in global SQLite and migration from `config.json`,
+  CSE account without leaking the password and exit codes.
 
-`kicad-cli` se usa cuando está instalado para validar exportaciones; ver
-[`docs/VERIFICACION.md`](docs/VERIFICACION.md) para comandos y resultados reales de esta entrega.
+`kicad-cli` is used when installed to validate exports; see
+[`docs/VERIFICACION.md`](docs/VERIFICACION.md) for commands and actual results.
 
-## Limitaciones conocidas
+## Known limitations
 
-- Component Search Engine no ofrece una API REST pública documentada para terceros; TecnoKey usa
-  la búsqueda pública y el endpoint autenticado del Library Loader oficial (`st=4&lt=4`). Estos
-  endpoints privados pueden cambiar sin aviso y la descarga real depende de que la cuenta CSE del
-  usuario tenga permisos y acepte los términos de CSE. La importación manual del ZIP es el respaldo.
-- La API de búsqueda de Mouser no entrega símbolos, huellas ni modelos 3D; para CAD completo hay
-  que adjuntar un ZIP KiCad autorizado.
-- La conversión KiCad 5 de huellas sin `kicad-cli` reescribe solo la cabecera a `(footprint ...)`;
-  KiCad 10 acepta la estructura legacy, pero se recomienda revisar/validar la huella en KiCad.
-- La vigilancia de Descargas es un sondeo periódico con dos lecturas estables; puede tardar unos
-  segundos en detectar un ZIP y no garantiza detectar archivos reemplazados sin cambiar tamaño/fecha.
-- La vista previa integrada muestra pads de huella y lista de pines del símbolo; no es un visor 3D.
-  Para el 3D integrado se ofrece abrir el proyecto/modelo en KiCad.
-- La heurística de dimensiones STEP no es una certificación CAD; la orientación final debe
-  revisarse en el visor 3D.
-- No se ha compilado ni probado en Windows ni macOS en hardware real; la configuración Tauri y
-  los jobs de CI están preparados. Los instaladores nativos solo se generaron localmente en Linux
-  (`.deb`) y el paquete Arch local con `makepkg`.
-- El AppImage es opcional en `scripts/package-linux.sh` y requiere `appimagetool`/`linuxdeploy`;
-  no estaban instalados en el entorno de verificación, por lo que no se generó.
-- La descarga real del datasheet de Mouser probada en este entorno devolvió contenido no PDF
-  (probable página de proveedor/anti-bot); se rechazó correctamente y se conservó la URL.
-- La API de Mouser tiene límites publicados de 30 llamadas/minuto y 1000/día (50 resultados por
-  llamada).
+- Component Search Engine does not offer a documented public REST API for third parties; KiparThub
+  uses the public search and the official Library Loader authenticated endpoint (`st=4&lt=4`).
+  These private endpoints may change without notice and real downloads depend on the user's CSE
+  account permissions and acceptance of CSE terms. Manual ZIP import is the fallback.
+- Mouser Search API does not provide symbols, footprints or 3D models; full CAD requires attaching
+  an authorized KiCad ZIP.
+- KiCad 5 footprint conversion without `kicad-cli` only rewrites the header to `(footprint ...)`;
+  KiCad 10 accepts the legacy structure, but reviewing/validating the footprint in KiCad is
+  recommended.
+- The Downloads watcher is periodic polling with two stable reads; it may take a few seconds to
+  detect a ZIP and does not guarantee detecting replaced files whose size/date did not change.
+- The built-in preview shows footprint pads and symbol pin list; it is not a 3D viewer. For 3D,
+  opening the project/model in KiCad is offered.
+- The STEP dimension heuristic is not a CAD certification; final orientation must be checked in the
+  3D viewer.
+- Windows and macOS have not been compiled or tested on real hardware; Tauri configuration and CI
+  jobs are prepared. Native installers were generated locally on Linux (`.deb`) and the local Arch
+  package with `makepkg`.
+- AppImage is optional in `scripts/package-linux.sh` and requires `appimagetool`/`linuxdeploy`;
+  they were not installed in the verification environment, so no AppImage was generated.
+- A real Mouser datasheet download attempt in this environment returned non-PDF content (likely a
+  provider/anti-bot page); it was correctly rejected and the URL was preserved.
+- Mouser API published limits are 30 calls/minute and 1000/day (50 results per call).
 
-## Seguridad
+## Security
 
-- Las claves de API y la contraseña CSE se guardan cifradas (AES-256-GCM) en la base de datos
-  SQLite global (`app_credentials`) o se leen de variables de entorno; se mantiene lectura
-  compatible de keyring/`config.json` antiguos, que se migran a SQLite. Nunca se guardan en texto
-  plano en proyectos, SQLite, caché, manifiestos, `AGENTS.md`, logs ni URLs visibles. Las URLs se
-  redactan (`apiKey=***`) y la contraseña CSE solo se envía en la cabecera HTTP Basic.
-- Los ZIP se leen sin extraer a disco: se rechazan traversal/absolutas/symlinks, se aplican límites
-  de entradas, tamaño por entrada, tamaño total y ratio de compresión (configurables mediante
-  `ArchiveLimits`).
-- Las rutas de proyecto se resuelven bajo la raíz del proyecto; los datasheets y modelos se
-  guardan con nombres saneados y las rutas generadas usan `${KIPRJMOD}`.
-- Las escrituras usan archivos temporales y renombrado atómico; los archivos existentes que se
-  modifican se respaldan una vez como `.tecnokey.bak`.
-- No se modifican bibliotecas globales de KiCad, esquemáticos, placas ni archivos ajenos al
-  proyecto; no se ejecutan comandos destructivos sobre proyectos reales.
-- Los límites de descarga y timeout son configurables en `config.json` (`max_download_mb`,
-  `request_timeout_seconds`), y las operaciones de red tienen reintentos limitados y cancelación.
+- API keys and the CSE password are stored encrypted (AES-256-GCM) in the global SQLite database
+  (`app_credentials`) or read from environment variables; legacy keyring/`config.json` is still
+  readable and automatically migrated to SQLite. They are never stored in plain text in projects,
+  SQLite, cache, manifests, `AGENTS.md`, logs or visible URLs. URLs are redacted (`apiKey=***`) and
+  the CSE password is only sent in the HTTP Basic header.
+- ZIP files are read without extracting to disk: traversal/absolute paths/symlinks are rejected and
+  entry count, per-entry size, total size and compression ratio limits are enforced (configurable
+  through `ArchiveLimits`).
+- Project paths are resolved under the project root; datasheets and models use sanitized names and
+  generated paths use `${KIPRJMOD}`.
+- Writes use temporary files and atomic rename; existing modified files are backed up once as
+  `.tecnokey.bak`.
+- Global KiCad libraries, schematics, PCBs and files outside the project are not modified; no
+  destructive commands are executed on real projects.
+- Download limits and timeout are configurable in `config.json` (`max_download_mb`,
+  `request_timeout_seconds`), and network operations have limited retries and cancellation.
 
-## Documentación adicional
+## Additional documentation
 
-- [`docs/PROVIDERS.md`](docs/PROVIDERS.md): interfaces oficiales, endpoints, campos y limitaciones.
-- [`docs/VERIFICACION.md`](docs/VERIFICACION.md): pruebas ejecutadas, resultados y limitaciones.
-- [`docs/MIGRACION.md`](docs/MIGRACION.md): registro de paridad y retirada del plugin anterior.
+- [`README.es.md`](README.es.md): Spanish README.
+- [`docs/PROVIDERS.md`](docs/PROVIDERS.md): official interfaces, endpoints, fields and limitations.
+- [`docs/VERIFICACION.md`](docs/VERIFICACION.md): executed tests, results and limitations.
+- [`docs/MIGRACION.md`](docs/MIGRACION.md): parity record and removal of the previous plugin.

@@ -1582,7 +1582,7 @@
     <div class="brand">
       <span class="brand-mark">TK</span>
       <div>
-        <strong>TecnoKey Desktop</strong>
+        <strong>KiparThub Desktop</strong>
         <small>{appInfo ? `v${appInfo.version} · ${appInfo.platform}` : 'Cargando…'}</small>
       </div>
     </div>
@@ -1604,7 +1604,7 @@
       <button class="icon-btn" onclick={toggleTheme} title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
         {theme === 'dark' ? '☀️' : '🌙'}
       </button>
-      <button class="icon-btn close-btn" onclick={closeApplication} title="Cerrar TecnoKey Desktop" aria-label="Cerrar aplicación">✕</button>
+      <button class="icon-btn close-btn" onclick={closeApplication} title="Cerrar KiparThub Desktop" aria-label="Cerrar aplicación">✕</button>
     </div>
   </header>
 
@@ -1658,7 +1658,7 @@
               <button onclick={openFolder}>Abrir carpeta</button>
             </div>
             {#if !project.kicad_installed}
-              <p class="hint">KiCad no está instalado o no se encontró en PATH; TecnoKey sigue gestionando el catálogo y los archivos del proyecto.</p>
+              <p class="hint">KiCad no está instalado o no se encontró en PATH; KiparThub sigue gestionando el catálogo y los archivos del proyecto.</p>
             {/if}
           </div>
         {/if}
@@ -1709,7 +1709,7 @@
             <button onclick={() => chooseProject(false)}>Elegir .kicad_pro…</button>
           </div>
           <p class="hint">
-            TecnoKey detecta <code>.kicad_pro</code>, <code>.kicad_sch</code>, <code>.kicad_pcb</code>,
+            KiparThub detecta <code>.kicad_pro</code>, <code>.kicad_sch</code>, <code>.kicad_pcb</code>,
             tablas de bibliotecas, <code>AGENTS.md</code> y el manifiesto sin modificar el esquemático ni la placa.
           </p>
           <h3>Proyectos recientes</h3>
@@ -1969,7 +1969,7 @@
                 {/each}
               </div>
             {/if}
-            <p class="hint">Pinout y datos mecánicos completos: consulta el datasheet oficial. TecnoKey no inventa pinouts ni modelos oficiales.</p>
+            <p class="hint">Pinout y datos mecánicos completos: consulta el datasheet oficial. KiparThub no inventa pinouts ni modelos oficiales.</p>
           {/if}
         </section>
       </div>
@@ -2769,7 +2769,7 @@
         <section class="card">
           <div class="card-head"><h2>Clave de API de Mouser</h2></div>
           <p class="hint">
-            La clave se guarda de forma global en la base de datos SQLite de TecnoKey y cifrada
+            La clave se guarda de forma global en la base de datos SQLite de KiparThub y cifrada
             (AES-256-GCM, clave maestra en el gestor de credenciales del sistema o archivo 0600).
             Nunca se incluye en proyectos, manifiestos, logs ni URLs visibles.
           </p>
@@ -2790,7 +2790,7 @@
           <p class="hint">
             Se usa para descargar los ZIP KiCad autenticados de Component Search Engine/SamacSys
             (mismo flujo del Library Loader oficial). El email y la contraseña se guardan de forma
-            global en la base de datos SQLite de TecnoKey, con la contraseña cifrada (AES-256-GCM).
+            global en la base de datos SQLite de KiparThub, con la contraseña cifrada (AES-256-GCM).
             Nunca se guardan en proyectos, caché ni logs.
           </p>
           <div class="status-row">
@@ -2861,7 +2861,7 @@
   </main>
 
   <footer class="footer">
-    <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'TecnoKey Desktop'}</span>
+    <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'KiparThub Desktop'}</span>
     <span>Datos Mouser: uso sujeto a los términos de la API oficial · CSE: descarga con cuenta o importación manual autorizada</span>
   </footer>
 </div>

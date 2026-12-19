@@ -1,5 +1,5 @@
 //! Creación de un proyecto KiCad en blanco con sus archivos base y la
-//! biblioteca local de TecnoKey asociada mediante `${KIPRJMOD}`.
+//! biblioteca local de KiparThub asociada mediante `${KIPRJMOD}`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -204,7 +204,7 @@ fn build_blank_project(root: &Path, name: &str) -> Result<()> {
     write_text(&root.join(MANIFEST_REL), &manifest_text)?;
 
     let initial_agents =
-        format!("# {name}\n\nProyecto KiCad en blanco creado con TecnoKey Desktop.\n");
+        format!("# {name}\n\nProyecto KiCad en blanco creado con KiparThub Desktop.\n");
     write_text(&root.join("AGENTS.md"), &initial_agents)?;
     write_agents_md(root, &manifest)?;
     Ok(())

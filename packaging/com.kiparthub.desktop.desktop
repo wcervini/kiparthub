@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KiparThub Desktop
+Comment=Busca componentes en múltiples proveedores e importa recursos CAD a proyectos KiCad
+Exec=kiparthub-desktop
+Icon=kiparthub-desktop
+Terminal=false
+Categories=Development;Electronics;
+StartupWMClass=KiparThub Desktop

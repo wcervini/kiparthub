@@ -1,8 +1,9 @@
-# AGENTS.md — TecnoKey Desktop
+# AGENTS.md — KiparThub Desktop
 
 Aplicación de escritorio independiente en **Rust + Tauri 2 + Svelte 5/TypeScript** (interfaz y
-mensajes en español) para buscar componentes en Mouser, gestionar recursos CAD descargados de
-Component Search Engine/SamacSys e importarlos a proyectos KiCad sin plugins. Catálogo local en
+mensajes en español) para buscar componentes en múltiples proveedores (Mouser, DigiKey,
+Component Search Engine/SamacSys y genéricos), gestionar recursos CAD e importarlos a proyectos
+KiCad sin plugins. Binarios: `kiparthub` (CLI) y `kiparthub-desktop` (escritorio). Catálogo local en
 SQLite. No depende de Python ni del antiguo plugin IPC/SWIG.
 
 ## Arquitectura
@@ -39,11 +40,13 @@ SQLite. No depende de Python ni del antiguo plugin IPC/SWIG.
   clasificación de recursos, datasheets, validación 3D y pines/pads, importador con plan en
   memoria, escrituras atómicas y copias `.tecnokey.bak`, validación de proyecto y vigilancia de
   Descargas.
-- `crates/tecnokey-cli`: binario `tecnokey` con clap (comandos `search`, `import`, `import-file`,
-  `validate-project`, `validate-3d`, `component inspect`, `project list|components`, `history`,
-  `cse search|test|download`, `config set-key|clear-key|set-cse|clear-cse|clear-cache`, `desktop`).
-- `desktop/src-tauri`: backend Tauri 2 (`src/lib.rs`) con comandos para UI, catálogo, diálogos,
-  búsqueda cancelable, alternativas, preview/importación, descargas y apertura en KiCad.
+- `crates/tecnokey-cli`: paquete `kiparthub-cli`, binario `kiparthub` con clap (comandos
+  `search`, `import`, `import-file`, `validate-project`, `validate-3d`, `component inspect`,
+  `project list|components|create`, `history`, `cse search|test|download`,
+  `config set-key|clear-key|set-cse|clear-cse|clear-cache`, `desktop`).
+- `desktop/src-tauri`: paquete `kiparthub-desktop` (binario `kiparthub-desktop`), backend Tauri 2
+  (`src/lib.rs`) con comandos para UI, catálogo, diálogos, búsqueda cancelable, alternativas,
+  preview/importación, descargas y apertura en KiCad.
 - `desktop/frontend`: Svelte 5 + TypeScript + Vite; interfaz en español con tema claro/oscuro,
   filtros, detalle, preview de pads/pines, importación con confirmaciones y configuración.
 
@@ -55,7 +58,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo test -p tecnokey-cad importer::tests::full_import_preserves_foreign_entries_and_generates_agents -- --nocapture
-cargo test -p tecnokey-cli --test cli
+cargo test -p kiparthub-cli --test cli
 
 # Frontend
 cd desktop/frontend
@@ -65,18 +68,18 @@ npm run build
 cd ../..
 
 # Ejecutar CLI desde el checkout
-cargo run -p tecnokey-cli -- --help
-cargo run -p tecnokey-cli -- validate-project --project examples/proyecto-ejemplo
-cargo run -p tecnokey-cli -- import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project /tmp/proyecto --dry-run
-cargo run -p tecnokey-cli -- cse search 2N7002P --json
-cargo run -p tecnokey-cli -- cse test   # requiere cuenta CSE configurada
-printf 'TU_CONTRASEÑA_CSE' | cargo run -p tecnokey-cli -- config set-cse --email usuario@example.com
-cargo run -p tecnokey-cli -- bom --project examples/proyecto-ejemplo --json
-cargo run -p tecnokey-cli -- bom --project examples/proyecto-ejemplo --output /tmp/BOM.csv
-cargo run -p tecnokey-cli -- bom --project examples/proyecto-ejemplo --lookup-mouser --json
+cargo run -p kiparthub-cli -- --help
+cargo run -p kiparthub-cli -- validate-project --project examples/proyecto-ejemplo
+cargo run -p kiparthub-cli -- import-file examples/fixtures/LIB_DEMO-REG-3V3.zip --project /tmp/proyecto --dry-run
+cargo run -p kiparthub-cli -- cse search 2N7002P --json
+cargo run -p kiparthub-cli -- cse test   # requiere cuenta CSE configurada
+printf 'TU_CONTRASEÑA_CSE' | cargo run -p kiparthub-cli -- config set-cse --email usuario@example.com
+cargo run -p kiparthub-cli -- bom --project examples/proyecto-ejemplo --json
+cargo run -p kiparthub-cli -- bom --project examples/proyecto-ejemplo --output /tmp/BOM.csv
+cargo run -p kiparthub-cli -- bom --project examples/proyecto-ejemplo --lookup-mouser --json
 
 # Escritorio / instaladores
-cargo build --release -p tecnokey-cli
+cargo build --release -p kiparthub-cli
 cd desktop && ./frontend/node_modules/.bin/tauri dev              # desarrollo
 cd desktop && ./frontend/node_modules/.bin/tauri build --no-bundle # binario release con frontend embebido, sin instaladores
 cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo bajo petición explícita
@@ -85,8 +88,8 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
 ```
 
 - **Compilar el escritorio correctamente:** usar siempre `tauri build --no-bundle` (o
-  `cargo build --release -p tecnokey-desktop --features tauri/custom-protocol`). **No** usar
-  `cargo build --release -p tecnokey-desktop` a secas: en Tauri 2 compila sin el feature
+  `cargo build --release -p kiparthub-desktop --features tauri/custom-protocol`). **No** usar
+  `cargo build --release -p kiparthub-desktop` a secas: en Tauri 2 compila sin el feature
   `custom-protocol`, el binario intenta cargar `devUrl` (`http://localhost:1420`) y la ventana
   queda en blanco con «Could not connect to localhost: Connection refused».
 
@@ -96,7 +99,7 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   `cargo build` de depuración/release si hace falta). **No** ejecutar `tauri build --bundles deb`,
   `scripts/package-linux.sh` ni `scripts/package-arch.sh` en cada cambio: generar `.deb`, tar.gz,
   Arch/CachyOS o AppImage solo cuando el usuario lo pida explícitamente.
-- **No matar ni reiniciar la app:** el usuario se encarga de cerrar y volver a abrir TecnoKey
+- **No matar ni reiniciar la app:** el usuario se encarga de cerrar y volver a abrir KiparThub
   Desktop cuando quiera probar cambios. El agente NO debe ejecutar `kill`/`pkill`, ni lanzar la
   aplicación en segundo plano (`setsid`/`nohup`) salvo petición explícita. Tras aplicar cambios,
   ejecutar las comprobaciones y compilar el frontend/binario si corresponde; si la app en ejecución
@@ -105,7 +108,7 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   son `npm run build`/`npm run dev`. El CLI de Tauri se invoca desde `desktop/` (no desde
   `desktop/frontend/`).
 - `tauri build --no-bundle` compila el frontend (`beforeBuildCommand`) y embebe
-  `desktop/frontend/dist` en `target/release/tecnokey-desktop` con `custom-protocol`; para
+  `desktop/frontend/dist` en `target/release/kiparthub-desktop` con `custom-protocol`; para
   desarrollo con servidor Vite se usa `tauri dev` (`devUrl` en
   `desktop/src-tauri/tauri.conf.json`).
 - La versión `2.0.0` aparece en `Cargo.toml` (workspace), `desktop/src-tauri/tauri.conf.json` y
@@ -116,13 +119,14 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
 - `cargo test --workspace` incluye pruebas del backend Tauri (compila, sin abrir ventana). El
   frontend se valida con `npm run check`/`npm run build`.
 - Las pruebas de kicad-cli se ejecutan si `kicad-cli` está instalado; el ejemplo se valida con
-  `tecnokey validate-project --project examples/proyecto-ejemplo`.
+  `kiparthub validate-project --project examples/proyecto-ejemplo`.
 - No ejecutar `tools/build_example.py` (ya no existe) ni scripts que regeneren `examples/`; el
   proyecto de ejemplo versionado es un fixture de validación.
 
 ## Convenciones
 
-- **Idioma:** todo texto visible (UI, errores, CLI, README, docs, mensajes de validación) en
+- **Idioma:** todo texto visible (UI, errores, CLI, docs, mensajes de validación) en español.
+  El README principal es `README.md` en inglés y la versión secundaria es `README.es.md` en
   español. Mantener los códigos de salida de la CLI: `0` éxito, `1` error general, `2` índice
   fuera de rango, `3` confirmación requerida, `4` licencia restrictiva.
 - **Rust:** edition 2021, `thiserror` para errores, `serde`/`serde_json`, sin dependencias de
@@ -143,7 +147,8 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   nombre/tipo/url/username/email/capacidades y secretos cifrados; nunca exponer `password` ni
   `api_key` en `ProviderView` ni en logs.
 - **Manifiesto/AGENTS.md:** `examples/proyecto-ejemplo/AGENTS.md` es un artefacto generado por
-  TecnoKey (solo editar entre marcadores); no confundirlo con este archivo del repositorio. Los
+  KiparThub (marcadores `TECNOKEY-PLUGIN`, solo editar entre marcadores); no confundirlo con este
+  archivo del repositorio. Los
   `.tecnokey.bak` del ejemplo son copias esperadas.
 
 ## Seguridad
@@ -182,9 +187,14 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
 
 ## Documentación
 
-- Mantener la documentación en español (`README.md`, `docs/PROVIDERS.md`,
-  `docs/VERIFICACION.md`, `docs/MIGRACION.md`).
+- Mantener `README.md` en inglés como idioma principal y `README.es.md` en español como secundario;
+  el resto de la documentación (`docs/PROVIDERS.md`, `docs/VERIFICACION.md`, `docs/MIGRACION.md`)
+  se mantiene en español.
+- Los identificadores internos `tecnokey` (crates, directorios de datos `~/.config/tecnokey`,
+  `~/.local/share/tecnokey`, `tecnokey.db`, variables `TECNOKEY_*`, apodo de biblioteca KiCad
+  `tecnokey`, archivos `TecnoKey.kicad_sym`/`TecnoKey.pretty`, marcadores `TECNOKEY-PLUGIN`) se
+  conservan por compatibilidad; la marca visible y los binarios son KiparThub.
 - Distinguir siempre el `AGENTS.md` del repositorio del `AGENTS.md` generado dentro de proyectos
-  KiCad (marcadores de TecnoKey).
+  KiCad (marcadores de KiparThub / `TECNOKEY-PLUGIN`).
 - No afirmar que Windows/macOS/AppImage/CI están validados si no se han compilado o probado
   realmente; registrar resultados reales en `docs/VERIFICACION.md`.

@@ -1,12 +1,12 @@
 [package]
-name = "tecnokey-cli"
+name = "kiparthub-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "tecnokey"
+name = "kiparthub"
 path = "src/main.rs"
 
 [dependencies]

@@ -49,21 +49,21 @@ pub fn render_managed_section(manifest: &Value) -> String {
         .unwrap_or_default();
     let mut lines: Vec<String> = vec![
         START_MARKER.to_string(),
-        "## Componentes y bibliotecas gestionadas por TecnoKey".to_string(),
+        "## Componentes y bibliotecas gestionadas por KiparThub".to_string(),
         String::new(),
-        "> Sección gestionada automáticamente por TecnoKey Desktop.".to_string(),
+        "> Sección gestionada automáticamente por KiparThub Desktop.".to_string(),
         "> No editar manualmente entre los marcadores; la aplicación la regenera.".to_string(),
         "> No contiene credenciales ni claves de API.".to_string(),
         String::new(),
         "### Descripción del proyecto".to_string(),
         String::new(),
-        "- Proyecto KiCad con componentes importados y bibliotecas locales gestionadas por TecnoKey Desktop.".to_string(),
-        "- El esquemático y la placa no se modifican automáticamente; TecnoKey mantiene símbolos, huellas, modelos 3D, datasheets, tablas de bibliotecas y este catálogo.".to_string(),
+        "- Proyecto KiCad con componentes importados y bibliotecas locales gestionadas por KiparThub Desktop.".to_string(),
+        "- El esquemático y la placa no se modifican automáticamente; KiparThub mantiene símbolos, huellas, modelos 3D, datasheets, tablas de bibliotecas y este catálogo.".to_string(),
         String::new(),
         "### Estructura del proyecto".to_string(),
         String::new(),
-        "- `libraries/symbols/TecnoKey.kicad_sym`: biblioteca de símbolos del proyecto.".to_string(),
-        "- `libraries/footprints/TecnoKey.pretty/`: huellas KiCad del proyecto.".to_string(),
+        "- `libraries/symbols/KiparThub.kicad_sym`: biblioteca de símbolos del proyecto.".to_string(),
+        "- `libraries/footprints/KiparThub.pretty/`: huellas KiCad del proyecto.".to_string(),
         "- `libraries/3dmodels/`: modelos STEP/VRML.".to_string(),
         "- `datasheets/<Fabricante>/<Referencia>.pdf`: datasheets PDF.".to_string(),
         "- `.tecnokey/manifest.json`: inventario y trazabilidad de componentes importados.".to_string(),
@@ -86,8 +86,8 @@ pub fn render_managed_section(manifest: &Value) -> String {
         "### Instrucciones para agentes".to_string(),
         String::new(),
         "- Antes de modificar archivos de KiCad, revisa `.tecnokey/manifest.json` y esta sección.".to_string(),
-        "- Para añadir o actualizar componentes usa TecnoKey Desktop o la CLI (`tecnokey import`, `tecnokey import-file`) en lugar de editar a mano las bibliotecas.".to_string(),
-        "- No elimines entradas ajenas de `sym-lib-table`, `fp-lib-table` ni el contenido de `AGENTS.md` fuera de los marcadores de TecnoKey.".to_string(),
+        "- Para añadir o actualizar componentes usa KiparThub Desktop o la CLI (`kiparthub import`, `kiparthub import-file`) en lugar de editar a mano las bibliotecas.".to_string(),
+        "- No elimines entradas ajenas de `sym-lib-table`, `fp-lib-table` ni el contenido de `AGENTS.md` fuera de los marcadores de KiparThub.".to_string(),
         "- No escribas claves de API, tokens ni credenciales en archivos del proyecto.".to_string(),
         "- Conserva las rutas relativas `${KIPRJMOD}`; no las sustituyas por rutas absolutas.".to_string(),
         "- Valida cualquier cambio con `kicad-cli` (por ejemplo `kicad-cli sym export svg` y `kicad-cli fp export svg`) antes de dar por buena una biblioteca.".to_string(),
@@ -102,9 +102,9 @@ pub fn render_managed_section(manifest: &Value) -> String {
         String::new(),
         "### Procedimiento para actualizar componentes".to_string(),
         String::new(),
-        "- Reimporta el componente con TecnoKey Desktop o `tecnokey import-file`/`tecnokey import`: se actualiza la entrada existente sin duplicar símbolos, huellas, tablas ni secciones.".to_string(),
+        "- Reimporta el componente con KiparThub Desktop o `kiparthub import-file`/`kiparthub import`: se actualiza la entrada existente sin duplicar símbolos, huellas, tablas ni secciones.".to_string(),
         "- Si un datasheet falla, se conserva su URL original en el manifiesto para reintentar más adelante.".to_string(),
-        "- Antes de sustituir un componente por una alternativa, verifica compatibilidad eléctrica y mecánica en la hoja de datos; TecnoKey no certifica sustituciones directas.".to_string(),
+        "- Antes de sustituir un componente por una alternativa, verifica compatibilidad eléctrica y mecánica en la hoja de datos; KiparThub no certifica sustituciones directas.".to_string(),
         String::new(),
         "### Catálogo de componentes importados".to_string(),
         String::new(),
@@ -262,7 +262,7 @@ pub fn update_agents_md(existing: &str, manifest: &Value) -> Result<String> {
     let end_pos = existing.find(END_MARKER);
     if start_count != 1 || end_count != 1 || start_pos > end_pos {
         return Err(TecnoKeyError::project(
-            "AGENTS.md contiene marcadores de TecnoKey mal formados o duplicados; \
+            "AGENTS.md contiene marcadores de KiparThub mal formados o duplicados; \
              no se modifica para no perder contenido. Corrige los marcadores y reintenta.",
         ));
     }
@@ -285,7 +285,7 @@ pub fn validate_markers(existing: &str) -> Result<()> {
     if start_count != 1 || end_count != 1 || existing.find(START_MARKER) > existing.find(END_MARKER)
     {
         return Err(TecnoKeyError::project(
-            "AGENTS.md contiene marcadores de TecnoKey mal formados o duplicados.",
+            "AGENTS.md contiene marcadores de KiparThub mal formados o duplicados.",
         ));
     }
     Ok(())

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "TecnoKey Desktop",
+  "productName": "KiparThub Desktop",
   "version": "2.0.0",
-  "identifier": "com.tecnokey.desktop",
+  "identifier": "com.kiparthub.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "TecnoKey Desktop",
+        "title": "KiparThub Desktop",
         "width": 1280,
         "height": 820,
         "minWidth": 960,
@@ -35,7 +35,7 @@
       "icons/icon.ico"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Buscador de componentes Mouser e importador CAD para KiCad",
-    "longDescription": "TecnoKey Desktop busca componentes en Mouser e importa recursos CAD de Component Search Engine/SamacSys a proyectos KiCad sin instalar plugins."
+    "shortDescription": "Buscador multi-proveedor e importador CAD para KiCad",
+    "longDescription": "KiparThub Desktop busca componentes en Mouser, DigiKey, Component Search Engine/SamacSys y proveedores genéricos, e importa recursos CAD a proyectos KiCad sin instalar plugins."
   }
 }

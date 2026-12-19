@@ -1,4 +1,4 @@
-# Migración de TecnoKey (Python/KiCad) a TecnoKey Desktop (Rust/Tauri)
+# Migración de TecnoKey (Python/KiCad) a KiparThub Desktop (Rust/Tauri)
 
 Registro de ejecución de las etapas de migración. Todos los resultados son comprobaciones
 ejecutadas en este entorno (Linux CachyOS/Arch, Rust 1.98.1, Node 24.19.0, KiCad 10.0.9);
@@ -36,7 +36,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 | Modelos 3D y validación geométrica | `model3d.py` | `tecnokey-cad::model3d` | STEP/WRL, escala, rotación, offset, dimensiones | Completado |
 | Correspondencia pines/pads | inexistente | `tecnokey-cad` + `tecnokey-kicad::symbol_lib` | Aviso de desajuste en importación | Completado |
 | Importación, backups, idempotencia, dry-run | `project.py` | `tecnokey-cad::importer` | Preview, conflictos, `.tecnokey.bak`, reimportación, proyecto movido | Completado |
-| CLI, JSON, dry-run y comandos nuevos | `cli.py` | `tecnokey-cli` (clap) | 5 pruebas de integración CLI | Completado |
+| CLI, JSON, dry-run y comandos nuevos | `cli.py` | `kiparthub-cli` (clap) | 5 pruebas de integración CLI | Completado |
 | GUI | `ui/tk_app.py` | Tauri 2 + Svelte 5 + TypeScript | `svelte-check` 0 errores, `vite build`, `cargo check/test`, bundle `.deb` | Completado |
 | Plugin IPC/SWIG y Python | `kicad_plugin/`, `src/`, `tools/` | No aplica (app independiente) | Retirado del repo y desinstalado del sistema | Completado |
 | Empaquetado | `tools/build_packages.py` | Cargo, scripts Linux/Arch, CI GitHub Actions | Release compilado, tar.gz, `.pkg.tar.zst`, `.deb` | Completado |
@@ -45,7 +45,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 ## Etapas 2–13 — Implementación
 
 - Workspace Cargo con `tecnokey-core`, `tecnokey-mouser`, `tecnokey-cse`, `tecnokey-kicad`,
-  `tecnokey-cad`, `tecnokey-cli` y `desktop/src-tauri`; frontend Svelte 5 en `desktop/frontend`.
+  `tecnokey-cad`, `kiparthub-cli` y `desktop/src-tauri`; frontend Svelte 5 en `desktop/frontend`.
 - Dependencias estables elegidas: Tauri 2.13, Svelte 5.61, Vite 8.4, TypeScript 5.9,
   ureq 2.12 (rustls), rusqlite 0.32 (SQLite embebido), zip 2.6, keyring 3.6, clap 4.6.
 - Mouser: endpoints v1/v2, pagos/cantidades, `Errors[]`, redacción de clave, rate limit 30/min,
@@ -68,7 +68,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
   providers, 14 kicad, 9 integración CLI, 2 backend Tauri); ver `docs/VERIFICACION.md` para
   salida real.
 - Frontend: `npm run check` (svelte-check) 0 errores/0 avisos; `npm run build` correcto.
-- `cargo build --release -p tecnokey-cli -p tecnokey-desktop`: correcto.
+- `cargo build --release -p kiparthub-cli -p kiparthub-desktop`: correcto.
 - `tauri build --bundles deb`: `.deb` generado (5,95 MiB).
 - Validación cruzada: `validate-project` Rust sobre el proyecto Python = OK;
   `validate-project` Python sobre proyecto generado por Rust = OK.
@@ -84,7 +84,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
   no se ha ejecutado en GitHub Actions desde este entorno local.
 - Linux local: `scripts/package-linux.sh` genera tar.gz y suma SHA256 (AppImage solo si existen
   `appimagetool`/`linuxdeploy`, no instalados aquí); `scripts/package-arch.sh` generó
-  `dist/arch/tecnokey-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst` con `makepkg`. El `.deb` de Tauri
+  `dist/arch/kiparthub-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst` con `makepkg`. El `.deb` de Tauri
   quedó en `target/release/bundle/deb/`.
 - Windows/macOS: configuración Tauri y jobs de CI preparados; no compilados ni probados en
   hardware real en esta sesión.

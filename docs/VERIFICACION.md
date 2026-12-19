@@ -1,6 +1,6 @@
 # Verificación ejecutada
 
-Fecha: **2026-12-18**. Entorno: Linux (CachyOS/Arch), Rust/Cargo **1.98.1**, Node **24.19.0**,
+Fecha: **2026-12-19**. Entorno: Linux (CachyOS/Arch), Rust/Cargo **1.98.1**, Node **24.19.0**,
 npm **12.2.3**, KiCad/`kicad-cli` **10.0.9**, WebKitGTK 2.54.5. Las pruebas reales se hicieron en
 este entorno; Windows, macOS y GitHub Actions no se ejecutaron en esta sesión.
 
@@ -28,7 +28,7 @@ Resultado:
   - `tecnokey-providers`: 5 (proveedor genérico: mapeo, Basic/API key, filtros de recursos;
     proveedor deshabilitado/seleccionado; Mouser normalizado; DigiKey OAuth2 + búsqueda por
     palabra clave con transporte simulado; DigiKey sin credenciales con error claro).
-  - `tecnokey-desktop` (backend Tauri): 2 (la biblioteca local refleja la presencia real de
+  - `kiparthub-desktop` (backend Tauri): 2 (la biblioteca local refleja la presencia real de
     símbolo, huella, modelo 3D y datasheet en el proyecto; mapeo de resultado de proveedor a
     componente importable con precio, stock y ciclo de vida).
   - `tecnokey-mouser`: 12 (endpoints v1/v2, parseo de precios/stock/encapsulado, clave inválida sin
@@ -44,11 +44,11 @@ Resultado:
   - `tecnokey-cse`: 10 (búsqueda pública y parseo, descarga con cabecera Basic y `st=4&lt=4` sin
     credenciales en URL, mapeo 401/errores, rechazo de no-ZIP, prueba de cuenta con mock;
     importación BOM: solo añade faltantes, omite existentes sin red y error de cuenta ausente).
-  - `tecnokey-cli` (integración): 7 (ayuda/versión/comandos, inspección, dry-run, importación
+  - `kiparthub-cli` (integración): 7 (ayuda/versión/comandos, inspección, dry-run, importación
     completa, reimportación idempotente, validación, historial/biblioteca SQLite, licencia
     restrictiva código 4 y confirmación, configuración 0600 de Mouser y CSE sin exponer secretos,
     BOM desde esquemático y escritura CSV con nuevas columnas, ejemplo).
-  - `tecnokey-desktop` y `tecnokey-cli` binarios: compilan con sus pruebas.
+  - `kiparthub-desktop` y `kiparthub-cli` binarios: compilan con sus pruebas.
 
 ## 2. Frontend y aplicación de escritorio
 
@@ -58,7 +58,7 @@ npm ci
 npm run check
 npm run build
 cd ../..
-cargo build --release -p tecnokey-cli
+cargo build --release -p kiparthub-cli
 cd desktop && ./frontend/node_modules/.bin/tauri build --no-bundle
 cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb
 ```
@@ -67,20 +67,25 @@ Resultado:
 
 - `svelte-check`: **0 errores, 0 avisos**.
 - `vite build`: correcto (127 módulos; JS ~104 kB, CSS ~13 kB minificados).
-- `cargo build --release -p tecnokey-cli` y `tauri build --no-bundle`: correctos. **Corrección:**
-  `cargo build --release -p tecnokey-desktop` sin `--features tauri/custom-protocol` genera un
+- `cargo build --release -p kiparthub-cli` y `tauri build --no-bundle`: correctos. **Corrección:**
+  `cargo build --release -p kiparthub-desktop` sin `--features tauri/custom-protocol` genera un
   binario que intenta cargar `http://localhost:1420` y muestra la ventana en blanco con
   «Could not connect to localhost: Connection refused»; el binario de producción debe compilarse
   con `tauri build --no-bundle` (o con el feature `tauri/custom-protocol`).
-- `tauri build --bundles deb`: generó `target/release/bundle/deb/TecnoKey Desktop_2.0.0_amd64.deb`
+- `tauri build --bundles deb`: generó `target/release/bundle/deb/KiparThub Desktop_2.0.0_amd64.deb`
   (5,95 MiB).
 - La ventana Tauri no se abrió de forma interactiva para no interferir con el escritorio del
   usuario; se validaron compilación, pruebas del backend y construcción del bundle.
+- **Renombrado de binarios y documentación:** los binarios pasan a llamarse `kiparthub` (CLI,
+  paquete `kiparthub-cli`) y `kiparthub-desktop` (escritorio, paquete `kiparthub-desktop`,
+  producto Tauri `KiparThub Desktop`); se conservan los identificadores internos `tecnokey` por
+  compatibilidad. `README.md` es la documentación principal en inglés y `README.es.md` la
+  secundaria en español.
 
 ## 3. KiCad 10.0.9 y proyecto de ejemplo
 
 ```bash
-target/debug/tecnokey validate-project --project examples/proyecto-ejemplo
+target/debug/kiparthub validate-project --project examples/proyecto-ejemplo
 kicad-cli sym export svg -o /tmp/.../svg proyecto/libraries/symbols/TecnoKey.kicad_sym
 kicad-cli fp export svg -D KIPRJMOD=proyecto -o /tmp/.../fp proyecto/libraries/footprints/TecnoKey.pretty
 ```
@@ -106,9 +111,9 @@ Comandos ejecutados con la configuración existente `~/.config/tecnokey/config.j
 la clave; caché y datos aislados en `/tmp/opencode/tecnokey-real`):
 
 ```bash
-target/release/tecnokey search NE555P --provider mouser --limit 3 --show-warnings --json
-target/release/tecnokey search LM358 --provider mouser --limit 10 --show-warnings --json
-target/release/tecnokey import LM358 --index 2 --project /tmp/opencode/tecnokey-real/project --show-warnings --json
+target/release/kiparthub search NE555P --provider mouser --limit 3 --show-warnings --json
+target/release/kiparthub search LM358 --provider mouser --limit 10 --show-warnings --json
+target/release/kiparthub import LM358 --index 2 --project /tmp/opencode/tecnokey-real/project --show-warnings --json
 ```
 
 Resultados reales:
@@ -145,7 +150,7 @@ Resultados reales:
   (`version 20260206`, `generator pcbnew`); `validate-project` **rc=0**;
   `kicad-cli sym/fp export svg` **rc=0**.
 - Component Search Engine (implementación dentro de la app, no plugin KiCad):
-  - Búsqueda pública real `target/release/tecnokey search 2N7002P --provider cse` y
+  - Búsqueda pública real `target/release/kiparthub search 2N7002P --provider cse` y
     `cse search 2N7002P --json`: **rc=0**, 10 resultados reales con `PartID`, fabricante,
     datasheet y disponibilidad 3D (p. ej. `2N7002P` Nexperia PartID 423264, `2N7002P,215`
     PartID 647594).
@@ -175,10 +180,10 @@ Resultados reales:
 ./scripts/package-arch.sh
 ```
 
-- `dist/linux/tecnokey-desktop-2.0.0-linux-x86_64-unknown-linux-gnu.tar.gz` generado con
+- `dist/linux/kiparthub-desktop-2.0.0-linux-x86_64-unknown-linux-gnu.tar.gz` generado con
   `SHA256SUMS.txt`; `appimagetool`/`linuxdeploy` no están instalados, por lo que el AppImage se
   omitió (el script lo soporta si existen).
-- `dist/arch/tecnokey-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst` generado con `makepkg` local
+- `dist/arch/kiparthub-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst` generado con `makepkg` local
   (validado el empaquetado; no se probó instalación en un Arch limpio).
 - `.deb` generado por Tauri en `target/release/bundle/deb/`.
 - `.github/workflows/ci.yml` preparado para Linux/Windows/macOS; **no ejecutado** en GitHub
@@ -202,7 +207,7 @@ Resultados reales:
   moneda, total por línea, columnas Mouser y cabeceras en español/alias; botón **Totalizar** y
   cuadro **Total de componentes** por moneda; edición en tabla y respaldo `.tecnokey.bak`.
 - BOM + Mouser real: sobre una copia temporal del esquemático de ejemplo sustituyendo el MPN por
-  `NE555P`/Texas Instruments, `tecnokey bom --lookup-mouser` devolvió una coincidencia real:
+  `NE555P`/Texas Instruments, `kiparthub bom --lookup-mouser` devolvió una coincidencia real:
   precio 0,524 EUR, total 0,524 EUR, SKU `595-NE555P`, stock 59.699, disponible=true, estado
   «Estado desconocido» y URL de Mouser; el CSV incluyó todas las columnas.
 - Añadir faltantes: pruebas con HTTP simulado verifican que los componentes ya presentes en
@@ -227,7 +232,7 @@ Resultados reales:
 
 ## 7.3 Creación de proyecto KiCad en blanco
 
-- `tecnokey project create --parent <carpeta> --name <nombre>` crea el proyecto y la prueba de
+- `kiparthub project create --parent <carpeta> --name <nombre>` crea el proyecto y la prueba de
   integración CLI comprueba los archivos (`.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, tablas,
   biblioteca local, manifiesto y `AGENTS.md`), que `validate-project` devuelva `ok: true` y que
   una segunda creación sobre la misma carpeta falle sin sobrescribir.

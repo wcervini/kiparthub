@@ -8,8 +8,8 @@ use crate::sexpr::{
 pub const LIBRARY_NICKNAME: &str = "tecnokey";
 pub const SYMBOL_URI: &str = "${KIPRJMOD}/libraries/symbols/TecnoKey.kicad_sym";
 pub const FOOTPRINT_URI: &str = "${KIPRJMOD}/libraries/footprints/TecnoKey.pretty";
-pub const SYMBOL_DESCR: &str = "Biblioteca de símbolos gestionada por TecnoKey";
-pub const FOOTPRINT_DESCR: &str = "Biblioteca de huellas gestionada por TecnoKey";
+pub const SYMBOL_DESCR: &str = "Biblioteca de símbolos gestionada por KiparThub";
+pub const FOOTPRINT_DESCR: &str = "Biblioteca de huellas gestionada por KiparThub";
 
 pub fn default_table(kind: &str) -> String {
     format!("({kind}\n\t(version 7)\n)\n")

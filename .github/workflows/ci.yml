@@ -99,10 +99,13 @@ jobs:
           npm run build
 
       - name: Compilar CLI
-        run: cargo build --release -p tecnokey-cli
+        run: cargo build --release -p kiparthub-cli
 
       - name: Compilar aplicación de escritorio
-        run: cargo build --release -p tecnokey-desktop
+        shell: bash
+        run: |
+          cd desktop
+          ./frontend/node_modules/.bin/tauri build --no-bundle
 
       - name: Construir instaladores Tauri
         shell: bash
@@ -114,10 +117,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/${{ matrix.artifact }}
-          cp target/release/tecnokey dist/${{ matrix.artifact }}/ 2>/dev/null || true
-          cp target/release/tecnokey.exe dist/${{ matrix.artifact }}/ 2>/dev/null || true
-          cp target/release/tecnokey-desktop dist/${{ matrix.artifact }}/ 2>/dev/null || true
-          cp target/release/tecnokey-desktop.exe dist/${{ matrix.artifact }}/ 2>/dev/null || true
+          cp target/release/kiparthub dist/${{ matrix.artifact }}/ 2>/dev/null || true
+          cp target/release/kiparthub.exe dist/${{ matrix.artifact }}/ 2>/dev/null || true
+          cp target/release/kiparthub-desktop dist/${{ matrix.artifact }}/ 2>/dev/null || true
+          cp target/release/kiparthub-desktop.exe dist/${{ matrix.artifact }}/ 2>/dev/null || true
           if [ -d target/release/bundle ]; then
             cp -r target/release/bundle dist/${{ matrix.artifact }}/
           fi
@@ -135,6 +138,6 @@ jobs:
       - name: Subir artefactos
         uses: actions/upload-artifact@v4
         with:
-          name: tecnokey-desktop-${{ matrix.artifact }}
+          name: kiparthub-desktop-${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
           if-no-files-found: error
