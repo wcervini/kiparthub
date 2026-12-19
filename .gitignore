@@ -1,0 +1,42 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+
+# Node / Tauri frontend
+desktop/frontend/node_modules/
+desktop/frontend/dist/
+desktop/frontend/.vite/
+desktop/src-tauri/gen/
+
+# Artefactos de distribución locales
+/dist/
+
+# Configuración y credenciales personales
+config.json
+config.local.json
+.env
+.env.*
+secrets.json
+providers.key
+*.pem
+*.p12
+*.pfx
+
+# Bases de datos locales (SQLite) y ficheros auxiliares
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+tecnokey.db
+/.tecnokey/
+
+# Temporales y copias de seguridad
+*.tmp
+*.tecnokey.tmp
+*.tecnokey.bak
+.DS_Store
+Thumbs.db

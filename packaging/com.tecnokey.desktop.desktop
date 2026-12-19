@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TecnoKey Desktop
+Comment=Busca componentes Mouser e importa recursos CAD a proyectos KiCad
+Exec=tecnokey-desktop
+Icon=tecnokey-desktop
+Terminal=false
+Categories=Development;Electronics;
+StartupWMClass=TecnoKey Desktop

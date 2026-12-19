@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "MisComponentes") (type "KiCad") (uri "${KIPRJMOD}/libraries/symbols/MisComponentes.kicad_sym") (options "") (descr "Biblioteca previa del usuario"))
+	(lib (name "tecnokey") (type "KiCad") (uri "${KIPRJMOD}/libraries/symbols/TecnoKey.kicad_sym") (options "") (descr "Biblioteca de símbolos gestionada por TecnoKey"))
+)

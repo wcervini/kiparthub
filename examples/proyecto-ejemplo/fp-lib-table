@@ -1,0 +1,5 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "MisHuellas") (type "KiCad") (uri "${KIPRJMOD}/libraries/footprints/MisHuellas.pretty") (options "") (descr "Huellas previas del usuario"))
+	(lib (name "tecnokey") (type "KiCad") (uri "${KIPRJMOD}/libraries/footprints/TecnoKey.pretty") (options "") (descr "Biblioteca de huellas gestionada por TecnoKey"))
+)

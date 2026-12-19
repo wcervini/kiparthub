@@ -1,0 +1,44 @@
+{
+  "components": {
+    "DEMOREG3V3": {
+      "currency": "",
+      "datasheet_local": "${KIPRJMOD}/datasheets/TecnoKey_Demo/DEMO-REG-3V3/DEMO-REG-3V3-demo.pdf",
+      "datasheet_url": "",
+      "description": "Regulador de ejemplo 3.3 V (sintético, no es un componente real)",
+      "footprint": "libraries/footprints/TecnoKey.pretty/DEMO-REG-3V3.kicad_mod",
+      "footprint_ref": "tecnokey:DEMO-REG-3V3",
+      "imported_at": "2026-12-18T09:02:55+00:00",
+      "license_note": "LICENSE.txt: Footprint y modelo STEP de demostracion derivados de las bibliotecas oficiales de KiCad (KiCad Libraries, CC-BY-SA 4.0, https://www.kicad.org/libraries/license/). El simbolo y el PDF de demostracion son sinteticos y no representan un componente real.",
+      "lifecycle": "unknown",
+      "lifecycle_label": "Estado desconocido",
+      "lifecycle_raw": "Desconocido",
+      "lifecycle_source": "Archivo local sin consulta de ciclo de vida",
+      "lifecycle_verified_at": "",
+      "manufacturer": "TecnoKey Demo",
+      "model": "libraries/3dmodels/DEMO-REG-3V3.step",
+      "model_checks": [
+        "OK: el modelo usa una ruta relativa con ${KIPRJMOD}.",
+        "OK: escala del modelo 1:1.",
+        "OK: orientación del modelo en múltiplos de 90° (0, 0, 0).",
+        "OK: desplazamiento del modelo (0, 0, 0) mm compatible con los pads.",
+        "OK: dimensiones STEP aproximadas (7.00 x 6.50 x 1.70 mm) coherentes con los pads (8.30 x 6.10 mm)."
+      ],
+      "mpn": "DEMO-REG-3V3",
+      "price": "—",
+      "provider": "cse-manual",
+      "provider_label": "Component Search Engine (manual)",
+      "provider_part_number": "",
+      "purchase_url": "",
+      "source_url": "",
+      "stock": null,
+      "symbol": "libraries/symbols/TecnoKey.kicad_sym",
+      "symbol_ref": "tecnokey:DEMO-REG-3V3",
+      "updated_at": "2026-12-18T09:02:55+00:00",
+      "warnings": [
+        "Estado comercial desconocido; no se pudo verificar."
+      ]
+    }
+  },
+  "updated_at": "2026-12-18T09:02:55+00:00",
+  "version": 1
+}

@@ -1,0 +1,20 @@
+[package]
+name = "tecnokey-cad"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+zip.workspace = true
+tempfile.workspace = true
+regex = "1"
+tecnokey-core.workspace = true
+tecnokey-kicad.workspace = true
+
+[dev-dependencies]
+tecnokey-core = { workspace = true }

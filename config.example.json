@@ -1,0 +1,6 @@
+{
+  "cache_enabled": true,
+  "cache_ttl_seconds": 600,
+  "request_timeout_seconds": 20,
+  "max_download_mb": 80
+}
