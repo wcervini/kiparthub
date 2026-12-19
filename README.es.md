@@ -3,7 +3,9 @@
 [English](README.md) | **Español**
 
 Aplicación de escritorio independiente, escrita en **Rust** con **Tauri 2**, **Svelte 5** y
-**TypeScript**, para buscar componentes electrónicos en **Mouser**, revisar su estado comercial,
+**TypeScript**, para buscar componentes electrónicos en múltiples proveedores (**Mouser**,
+**DigiKey**, **Farnell / Newark / element14** mediante proveedor genérico y **Component Search
+Engine / SamacSys**), revisar su estado comercial,
 descargar datasheets e importar recursos CAD (símbolos, huellas, modelos 3D) a proyectos **KiCad**
 sin instalar plugins en KiCad.
 
@@ -51,8 +53,9 @@ de bibliotecas mediante `${KIPRJMOD}`.
   carpeta nueva con `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`, `fp-lib-table`, la
   biblioteca local `tecnokey` (símbolos, huellas y modelos 3D), manifiesto y `AGENTS.md`, sin
   sobrescribir carpetas existentes.
-- **Gestor de proveedores**: formulario para añadir/editar proveedores (Mouser, CSE, DigiKey o
-  genérico) con URL, username, email, password y API key; se guardan en SQLite con contraseña/API
+- **Gestor de proveedores**: formulario para añadir/editar proveedores (Mouser, CSE, DigiKey,
+  genérico, o un endpoint de Farnell/Newark/element14 configurado como genérico) con URL, username,
+  email, password y API key; se guardan en SQLite con contraseña/API
   key cifradas (AES-256-GCM, clave maestra en el gestor de credenciales del sistema o archivo
   0600). Cada proveedor declara capacidades: datasheet, huella, modelo 3D y pinout. DigiKey usa
   OAuth2 (`client_credentials`): Client ID en `username` y Client Secret en `password` (o API key).
@@ -61,8 +64,9 @@ de bibliotecas mediante `${KIPRJMOD}`.
   componente y actualización automática de la BOM si existe (precio, stock, SKU, estado,
   disponibilidad, URL y datasheet). En los resultados se pueden **seleccionar/deseleccionar
   proveedores completos o elementos individuales** e **importar los seleccionados al proyecto
-  abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/genérico importan
-  metadatos y datasheet disponible; si el mismo MPN está en varios proveedores se prioriza CSE.
+  abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/genérico (incluido
+  Farnell/Newark/element14 si se configura como genérico) importan metadatos y datasheet
+  disponible; si el mismo MPN está en varios proveedores se prioriza CSE.
 - **Generador/editor de BOM**: lee los componentes del esquemático KiCad (incluidas subhojas),
   agrupa referencias equivalentes, calcula cantidades, incorpora precio unitario/moneda/total,
   consulta Mouser para obtener precio por escala, stock, SKU, estado comercial, disponibilidad y
@@ -387,6 +391,23 @@ limitador de 30/min y caché con caducidad.
 La clave nunca se escribe en texto plano en el código fuente, Git, SQLite, caché, manifiestos, `AGENTS.md`,
 proyectos KiCad, mensajes de error ni URLs mostradas (se redactan como `apiKey=***`).
 
+## Farnell / Newark / element14
+
+Farnell (Newark en Norteamérica y element14 en Asia-Pacífico) es un distribuidor objetivo, pero
+KiparThub todavía **no incluye un adaptador nativo específico para Farnell**. Para consultarlo en
+el buscador unificado, crea un proveedor de tipo **Genérico (URL + JSON)** en **Proveedores**
+apuntando al endpoint JSON de búsqueda de productos disponible para tu cuenta de
+Farnell/Newark/element14, usando los placeholders `{query}`, `{api_key}`, `{username}` y `{email}`.
+El proveedor genérico realiza HTTP GET con autenticación HTTP Basic opcional y/o cabecera
+`X-API-Key`, y espera un array JSON o un objeto con `results`, `parts`, `items`, `data`,
+`components` o `products` con campos como `mpn`, `manufacturer`, `description`, `datasheet_url`,
+`product_url`, `sku`, `price`, `currency`, `stock`, `has_footprint`, `has_3d_model` y
+`has_pinout`.
+
+Si la API de Farnell/Newark/element14 requiere POST, OAuth2 u otro esquema no cubierto por el
+proveedor genérico, usa la pestaña **Importar** para los datasheets/CAD disponibles; el adaptador
+nativo queda pendiente de verificar con la documentación oficial y credenciales.
+
 ## Importación desde Component Search Engine
 
 Component Search Engine (SamacSys) requiere una cuenta gratuita para descargar modelos y no
@@ -541,6 +562,8 @@ La batería Rust cubre, entre otros:
   usuario tenga permisos y acepte los términos de CSE. La importación manual del ZIP es el respaldo.
 - La API de búsqueda de Mouser no entrega símbolos, huellas ni modelos 3D; para CAD completo hay
   que adjuntar un ZIP KiCad autorizado.
+- Farnell/Newark/element14 no tiene adaptador nativo todavía; solo está documentada la vía del
+  proveedor genérico URL/JSON y no se ha probado contra la API oficial de Farnell en este entorno.
 - La conversión KiCad 5 de huellas sin `kicad-cli` reescribe solo la cabecera a `(footprint ...)`;
   KiCad 10 acepta la estructura legacy, pero se recomienda revisar/validar la huella en KiCad.
 - La vigilancia de Descargas es un sondeo periódico con dos lecturas estables; puede tardar unos
