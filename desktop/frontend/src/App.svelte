@@ -306,7 +306,7 @@
 
   $effect(() => {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('tecnokey-theme', theme);
+      localStorage.setItem('kiparthub-theme', theme);
     }
   });
 
@@ -320,7 +320,10 @@
   });
 
   onMount(() => {
-    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('tecnokey-theme') : null;
+    const saved =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('kiparthub-theme') ?? localStorage.getItem('tecnokey-theme')
+        : null;
     if (saved === 'light' || saved === 'dark') {
       theme = saved;
     }
@@ -1678,7 +1681,7 @@
           <p class="hint">
             Crea una carpeta nueva con <code>.kicad_pro</code>, <code>.kicad_sch</code>,
             <code>.kicad_pcb</code>, <code>sym-lib-table</code>, <code>fp-lib-table</code>, la biblioteca
-            local <code>tecnokey</code> (símbolos, huellas y 3D), manifiesto y <code>AGENTS.md</code>.
+            local <code>kiparthub</code> (símbolos, huellas y 3D), manifiesto y <code>AGENTS.md</code>.
             No sobrescribe carpetas existentes.
           </p>
           <label class="field-label" for="new-project-name">Nombre del proyecto</label>
@@ -2088,7 +2091,7 @@
         </div>
         {#if !project}
           <div class="empty">
-            Abre un proyecto KiCad desde Inicio antes de importar. Se crearán copias <code>.tecnokey.bak</code>
+            Abre un proyecto KiCad desde Inicio antes de importar. Se crearán copias <code>.kiparthub.bak</code>
             y se mostrará una vista previa antes de escribir.
           </div>
         {:else}
@@ -2732,7 +2735,7 @@
           {/if}
           <h3>Validar huella y modelo 3D</h3>
           <div class="form-grid">
-            <label class="field wide"><span>Huella .kicad_mod</span><input type="text" bind:value={validate3dFootprint} placeholder="/ruta/TecnoKey.pretty/MPN.kicad_mod" /></label>
+            <label class="field wide"><span>Huella .kicad_mod</span><input type="text" bind:value={validate3dFootprint} placeholder="/ruta/KiparThub.pretty/MPN.kicad_mod" /></label>
             <label class="field wide"><span>Modelo 3D (opcional)</span><input type="text" bind:value={validate3dModel} placeholder="/ruta/MPN.step" /></label>
           </div>
           <div class="actions"><button onclick={runValidate3d}>Validar 3D</button></div>
@@ -2793,7 +2796,7 @@
             <button class="primary" onclick={saveKey} disabled={configBusy}>Guardar</button>
             <button class="danger" onclick={clearKey} disabled={configBusy}>Borrar clave</button>
           </div>
-          <p class="hint">También puedes definir <code>MOUSER_API_KEY</code> o <code>TECNOKEY_MOUSER_API_KEY</code> en tu entorno; tienen prioridad.</p>
+          <p class="hint">También puedes definir <code>MOUSER_API_KEY</code> o <code>KIPARTHUB_MOUSER_API_KEY</code> en tu entorno; tienen prioridad.</p>
         </section>
         <section class="card">
           <div class="card-head"><h2>Cuenta de Component Search Engine</h2></div>
@@ -2828,8 +2831,8 @@
           {/if}
           <p class="hint">
             La contraseña solo se envía en la cabecera HTTP Basic al endpoint de descarga del Library Loader;
-            nunca aparece en URLs ni en mensajes de error. También puedes usar <code>TECNOKEY_CSE_EMAIL</code>
-            y <code>TECNOKEY_CSE_PASSWORD</code>.
+            nunca aparece en URLs ni en mensajes de error. También puedes usar <code>KIPARTHUB_CSE_EMAIL</code>
+            y <code>KIPARTHUB_CSE_PASSWORD</code>.
           </p>
         </section>
         <section class="card">

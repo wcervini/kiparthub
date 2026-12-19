@@ -1,0 +1,24 @@
+[package]
+name = "kiparthub-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kiparthub"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+kiparthub-core.workspace = true
+kiparthub-mouser.workspace = true
+kiparthub-cse.workspace = true
+kiparthub-kicad.workspace = true
+kiparthub-cad.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

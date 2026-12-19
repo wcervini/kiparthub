@@ -5,41 +5,42 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use tauri::State;
-use tecnokey_cad::archive::{read_import_paths, ArchiveLimits, BundleSummary};
-use tecnokey_cad::downloads::{DownloadCandidate, DownloadWatcher};
-use tecnokey_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
-use tecnokey_cad::validate::{
+use kiparthub_cad::archive::{read_import_paths, ArchiveLimits, BundleSummary};
+use kiparthub_cad::downloads::{DownloadCandidate, DownloadWatcher};
+use kiparthub_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
+use kiparthub_cad::validate::{
     validate_3d as validate_3d_files, validate_project as validate_project_files,
 };
-use tecnokey_core::cache::Cache;
-use tecnokey_core::catalog::Catalog;
-use tecnokey_core::config::{cache_dir, catalog_path, config_dir, data_dir, Config};
-use tecnokey_core::filters::apply_filters;
-use tecnokey_core::models::{
+use kiparthub_core::cache::Cache;
+use kiparthub_core::catalog::Catalog;
+use kiparthub_core::config::{cache_dir, catalog_path, config_dir, data_dir, Config};
+use kiparthub_core::filters::apply_filters;
+use kiparthub_core::models::{
     normalize_mpn_key, Component, FilterOptions, ImportRecord, ImportReport, LifecycleStatus,
     PriceBreak, ProjectSummary, SearchOutcome,
 };
-use tecnokey_core::providers::{ProviderInput, ProviderView};
-use tecnokey_core::{APP_NAME, VERSION};
-use tecnokey_cse::bom_import::import_missing_bom_components;
-use tecnokey_cse::{component_from_cse_part, info as cse_info_fn, CsePart, CseProvider};
-use tecnokey_kicad::bom::{
+use kiparthub_core::providers::{ProviderInput, ProviderView};
+use kiparthub_core::{APP_NAME, VERSION};
+use kiparthub_cse::bom_import::import_missing_bom_components;
+use kiparthub_cse::{component_from_cse_part, info as cse_info_fn, CsePart, CseProvider};
+use kiparthub_kicad::bom::{
     detect_schematic, generate_bom as generate_bom_document, read_bom_csv, write_bom_csv, BomRow,
 };
-use tecnokey_kicad::footprint_lib::{get_pads, sanitize_footprint_name};
-use tecnokey_kicad::project::{
-    kicad_tools, project_info, resolve_project_root, ProjectInfo, FOOTPRINT_LIB_REL, MANIFEST_REL,
+use kiparthub_kicad::footprint_lib::{get_pads, sanitize_footprint_name};
+use kiparthub_kicad::project::{
+    kicad_tools, project_info, resolve_project_root, ProjectInfo, FOOTPRINT_LIB_REL,
+    LEGACY_FOOTPRINT_LIB_REL, LEGACY_MANIFEST_REL, LEGACY_SYMBOL_LIB_REL, MANIFEST_REL,
     SYMBOL_LIB_REL,
 };
-use tecnokey_kicad::symbol_lib::{
+use kiparthub_kicad::symbol_lib::{
     extract_first_symbol, extract_symbol_blocks, symbol_pin_details, SymbolPin,
 };
-use tecnokey_mouser::bom_lookup::enrich_bom_rows;
-use tecnokey_mouser::MouserProvider;
-use tecnokey_providers::{search_providers, ProviderSearchRequest, ProviderSearchResult};
+use kiparthub_mouser::bom_lookup::enrich_bom_rows;
+use kiparthub_mouser::MouserProvider;
+use kiparthub_providers::{search_providers, ProviderSearchRequest, ProviderSearchResult};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::State;
 
 #[derive(Default)]
 struct AppState {
@@ -58,7 +59,7 @@ struct AppInfo {
     catalog_path: String,
     kicad_cli_path: String,
     kicad_path: String,
-    cse: tecnokey_cse::CseInfo,
+    cse: kiparthub_cse::CseInfo,
 }
 
 fn open_catalog() -> Option<Catalog> {
@@ -66,8 +67,12 @@ fn open_catalog() -> Option<Catalog> {
 }
 
 fn default_downloads_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("TECNOKEY_DOWNLOADS_DIR") {
-        return PathBuf::from(dir);
+    for name in ["KIPARTHUB_DOWNLOADS_DIR", "TECNOKEY_DOWNLOADS_DIR"] {
+        if let Some(dir) = std::env::var_os(name) {
+            if !dir.is_empty() {
+                return PathBuf::from(dir);
+            }
+        }
     }
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -192,7 +197,7 @@ fn clear_cse_credentials() -> Result<Value, String> {
 }
 
 #[tauri::command]
-async fn test_cse_connection() -> Result<tecnokey_cse::CseTestResult, String> {
+async fn test_cse_connection() -> Result<kiparthub_cse::CseTestResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let config = Config::load().map_err(|e| e.to_string())?;
         let (email, password) = config
@@ -283,7 +288,7 @@ fn open_project(path: String) -> Result<ProjectInfo, String> {
 
 #[tauri::command]
 fn create_blank_project(parent: String, name: String) -> Result<ProjectInfo, String> {
-    let info = tecnokey_kicad::blank_project::create_blank_project(Path::new(&parent), &name)
+    let info = kiparthub_kicad::blank_project::create_blank_project(Path::new(&parent), &name)
         .map_err(|e| e.to_string())?;
     if let Some(catalog) = open_catalog() {
         let _ = catalog.touch_project(&info.path, &info.name);
@@ -394,7 +399,7 @@ async fn find_alternatives(
     limit: usize,
     request_id: Option<String>,
     state: State<'_, AppState>,
-) -> Result<Vec<tecnokey_core::models::Alternative>, String> {
+) -> Result<Vec<kiparthub_core::models::Alternative>, String> {
     let cancels = state.cancels.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let config = Config::load().map_err(|e| e.to_string())?;
@@ -438,7 +443,7 @@ fn import_request_default_download() -> bool {
 
 fn build_import_component(
     request: &ImportRequest,
-    bundle: Option<&tecnokey_cad::archive::AssetBundle>,
+    bundle: Option<&kiparthub_cad::archive::AssetBundle>,
 ) -> Result<Component, String> {
     if let Some(component) = &request.component {
         return Ok(component.clone());
@@ -1047,11 +1052,13 @@ fn validate_3d(footprint: String, model: Option<String>) -> Result<Value, String
 
 fn project_symbol_names(root: &Path) -> HashSet<String> {
     let mut names = HashSet::new();
-    let path = root.join(SYMBOL_LIB_REL);
-    if let Ok(text) = fs::read_to_string(&path) {
-        if let Ok(blocks) = extract_symbol_blocks(&text) {
-            for (name, _) in blocks {
-                names.insert(name);
+    for relative in [SYMBOL_LIB_REL, LEGACY_SYMBOL_LIB_REL] {
+        let path = root.join(relative);
+        if let Ok(text) = fs::read_to_string(&path) {
+            if let Ok(blocks) = extract_symbol_blocks(&text) {
+                for (name, _) in blocks {
+                    names.insert(name);
+                }
             }
         }
     }
@@ -1060,18 +1067,20 @@ fn project_symbol_names(root: &Path) -> HashSet<String> {
 
 fn project_footprint_names(root: &Path) -> HashSet<String> {
     let mut names = HashSet::new();
-    let dir = root.join(FOOTPRINT_LIB_REL);
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("kicad_mod"))
-                .unwrap_or(false)
-            {
-                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                    names.insert(stem.to_string());
+    for relative in [FOOTPRINT_LIB_REL, LEGACY_FOOTPRINT_LIB_REL] {
+        let dir = root.join(relative);
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("kicad_mod"))
+                    .unwrap_or(false)
+                {
+                    if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                        names.insert(stem.to_string());
+                    }
                 }
             }
         }
@@ -1175,7 +1184,7 @@ fn apply_manifest_component(
         String::new()
     };
 
-    // Huella: comprobar archivo real en TecnoKey.pretty (o la ruta del manifiesto).
+    // Huella: comprobar archivo real en KiparThub.pretty/TecnoKey.pretty (o la ruta del manifiesto).
     let footprint_path = text("footprint");
     let footprint_file_ok = manifest_project_file(root, &footprint_path).is_some();
     let mut footprint_name = ref_resource_name(&text("footprint_ref"));
@@ -1226,7 +1235,11 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
         .collect();
     let symbol_names = project_symbol_names(&root);
     let footprint_names = project_footprint_names(&root);
-    let manifest_path = root.join(MANIFEST_REL);
+    let manifest_path = if root.join(MANIFEST_REL).exists() {
+        root.join(MANIFEST_REL)
+    } else {
+        root.join(LEGACY_MANIFEST_REL)
+    };
     let mut out = Vec::new();
     if manifest_path.exists() {
         let text = fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?;
@@ -1356,7 +1369,7 @@ fn open_cse(query: Option<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn cse_info() -> tecnokey_cse::CseInfo {
+fn cse_info() -> kiparthub_cse::CseInfo {
     cse_info_fn()
 }
 
@@ -1428,7 +1441,7 @@ mod project_library_tests {
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "tecnokey-project-library-{tag}-{}-{stamp}",
+            "kiparthub-project-library-{tag}-{}-{stamp}",
             std::process::id()
         ));
         fs::create_dir_all(&root).unwrap();
@@ -1475,16 +1488,16 @@ mod project_library_tests {
     fn manifest_component_flags_reflect_actual_project_files() {
         let root = test_root("present");
         fs::create_dir_all(root.join("libraries/symbols")).unwrap();
-        fs::create_dir_all(root.join("libraries/footprints/TecnoKey.pretty")).unwrap();
+        fs::create_dir_all(root.join("libraries/footprints/KiparThub.pretty")).unwrap();
         fs::create_dir_all(root.join("libraries/3dmodels")).unwrap();
         fs::create_dir_all(root.join("datasheets/Demo")).unwrap();
         fs::write(
-            root.join("libraries/symbols/TecnoKey.kicad_sym"),
+            root.join("libraries/symbols/KiparThub.kicad_sym"),
             "(kicad_symbol_lib\n\t(version 20251024)\n\t(symbol \"PART1\"\n\t\t(property \"Reference\" \"U\" (at 0 0 0) (effects (font (size 1.27 1.27))))\n\t)\n)\n",
         )
         .unwrap();
         fs::write(
-            root.join("libraries/footprints/TecnoKey.pretty/PART1.kicad_mod"),
+            root.join("libraries/footprints/KiparThub.pretty/PART1.kicad_mod"),
             "(footprint \"PART1\" (layer \"F.Cu\"))\n",
         )
         .unwrap();
@@ -1499,10 +1512,10 @@ mod project_library_tests {
         let entry = json!({
             "mpn": "PART1",
             "manufacturer": "Demo",
-            "symbol": "libraries/symbols/TecnoKey.kicad_sym",
-            "symbol_ref": "tecnokey:PART1",
-            "footprint": "libraries/footprints/TecnoKey.pretty/PART1.kicad_mod",
-            "footprint_ref": "tecnokey:PART1",
+            "symbol": "libraries/symbols/KiparThub.kicad_sym",
+            "symbol_ref": "kiparthub:PART1",
+            "footprint": "libraries/footprints/KiparThub.pretty/PART1.kicad_mod",
+            "footprint_ref": "kiparthub:PART1",
             "model": "libraries/3dmodels/PART1.step",
             "datasheet_local": "${KIPRJMOD}/datasheets/Demo/PART1.pdf"
         });
@@ -1531,15 +1544,16 @@ mod project_library_tests {
 
         // Si los archivos desaparecen, los distintivos deben reflejar la ausencia real.
         fs::remove_file(root.join("libraries/3dmodels/PART1.step")).unwrap();
-        fs::remove_file(root.join("libraries/footprints/TecnoKey.pretty/PART1.kicad_mod")).unwrap();
+        fs::remove_file(root.join("libraries/footprints/KiparThub.pretty/PART1.kicad_mod"))
+            .unwrap();
         fs::remove_file(root.join("datasheets/Demo/PART1.pdf")).unwrap();
         let missing_entry = json!({
             "mpn": "PART1",
             "manufacturer": "Demo",
-            "symbol": "libraries/symbols/TecnoKey.kicad_sym",
-            "symbol_ref": "tecnokey:NOEXISTE",
-            "footprint": "libraries/footprints/TecnoKey.pretty/NOEXISTE.kicad_mod",
-            "footprint_ref": "tecnokey:NOEXISTE",
+            "symbol": "libraries/symbols/KiparThub.kicad_sym",
+            "symbol_ref": "kiparthub:NOEXISTE",
+            "footprint": "libraries/footprints/KiparThub.pretty/NOEXISTE.kicad_mod",
+            "footprint_ref": "kiparthub:NOEXISTE",
             "model": "libraries/3dmodels/NOEXISTE.step",
             "datasheet_local": "${KIPRJMOD}/datasheets/Demo/NOEXISTE.pdf"
         });

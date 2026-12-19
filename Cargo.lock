@@ -2156,37 +2156,125 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiparthub-cad"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "kiparthub-core",
+ "kiparthub-kicad",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "kiparthub-cli"
 version = "2.0.0"
 dependencies = [
  "clap",
+ "kiparthub-cad",
+ "kiparthub-core",
+ "kiparthub-cse",
+ "kiparthub-kicad",
+ "kiparthub-mouser",
  "serde",
  "serde_json",
- "tecnokey-cad",
- "tecnokey-core",
- "tecnokey-cse",
- "tecnokey-kicad",
- "tecnokey-mouser",
  "tempfile",
  "zip",
+]
+
+[[package]]
+name = "kiparthub-core"
+version = "2.0.0"
+dependencies = [
+ "aes-gcm",
+ "base64 0.22.1",
+ "chrono",
+ "getrandom 0.2.17",
+ "keyring",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ureq",
+ "url",
+]
+
+[[package]]
+name = "kiparthub-cse"
+version = "2.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "kiparthub-cad",
+ "kiparthub-core",
+ "kiparthub-kicad",
+ "open",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
 ]
 
 [[package]]
 name = "kiparthub-desktop"
 version = "2.0.0"
 dependencies = [
+ "kiparthub-cad",
+ "kiparthub-core",
+ "kiparthub-cse",
+ "kiparthub-kicad",
+ "kiparthub-mouser",
+ "kiparthub-providers",
  "open",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "tecnokey-cad",
- "tecnokey-core",
- "tecnokey-cse",
- "tecnokey-kicad",
- "tecnokey-mouser",
- "tecnokey-providers",
+]
+
+[[package]]
+name = "kiparthub-kicad"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "getrandom 0.2.17",
+ "kiparthub-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kiparthub-mouser"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "kiparthub-core",
+ "kiparthub-kicad",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+]
+
+[[package]]
+name = "kiparthub-providers"
+version = "2.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "kiparthub-core",
+ "kiparthub-cse",
+ "kiparthub-mouser",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
 ]
 
 [[package]]
@@ -4106,94 +4194,6 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml",
-]
-
-[[package]]
-name = "tecnokey-cad"
-version = "2.0.0"
-dependencies = [
- "chrono",
- "regex",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tecnokey-core",
- "tecnokey-kicad",
- "tempfile",
- "zip",
-]
-
-[[package]]
-name = "tecnokey-core"
-version = "2.0.0"
-dependencies = [
- "aes-gcm",
- "base64 0.22.1",
- "chrono",
- "getrandom 0.2.17",
- "keyring",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "ureq",
- "url",
-]
-
-[[package]]
-name = "tecnokey-cse"
-version = "2.0.0"
-dependencies = [
- "base64 0.22.1",
- "open",
- "serde",
- "serde_json",
- "tecnokey-cad",
- "tecnokey-core",
- "tecnokey-kicad",
- "tempfile",
- "url",
-]
-
-[[package]]
-name = "tecnokey-kicad"
-version = "2.0.0"
-dependencies = [
- "chrono",
- "getrandom 0.2.17",
- "serde",
- "serde_json",
- "tecnokey-core",
- "tempfile",
-]
-
-[[package]]
-name = "tecnokey-mouser"
-version = "2.0.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "tecnokey-core",
- "tecnokey-kicad",
- "tempfile",
- "url",
-]
-
-[[package]]
-name = "tecnokey-providers"
-version = "2.0.0"
-dependencies = [
- "base64 0.22.1",
- "serde",
- "serde_json",
- "tecnokey-core",
- "tecnokey-cse",
- "tecnokey-mouser",
- "tempfile",
- "url",
 ]
 
 [[package]]

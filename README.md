@@ -11,11 +11,14 @@ footprints, 3D models) into **KiCad** projects without installing KiCad plugins.
 The UI is currently in Spanish. The project ships a CLI (`kiparthub`), a local SQLite catalog and
 portable KiCad libraries using `${KIPRJMOD}`.
 
-> **Identifier compatibility:** the visible brand and executables are KiparThub (`kiparthub` and
-> `kiparthub-desktop`), while legacy internal identifiers are preserved to avoid breaking
-> existing data, credentials and KiCad projects: config/data directories `~/.config/tecnokey` and
-> `~/.local/share/tecnokey`, database `tecnokey.db`, environment variables `TECNOKEY_*`, KiCad
-> library nickname `tecnokey` and files `TecnoKey.kicad_sym` / `TecnoKey.pretty`.
+> **Migration from TecnoKey:** runtime identifiers are now KiparThub: config/data/cache
+> directories `~/.config/kiparthub`, `~/.local/share/kiparthub` and `~/.cache/kiparthub`,
+> database `kiparthub.db`, `KIPARTHUB_*` environment variables, keyring service
+> `kiparthub-desktop`, KiCad library nickname `kiparthub` with `KiparThub.kicad_sym` /
+> `KiparThub.pretty`, `.kiparthub/manifest.json`, `.kiparthub.bak` backups and
+> `KIPARTHUB-PLUGIN` markers. Existing `tecnokey` data directories/`tecnokey.db` are migrated
+> automatically on first start; legacy environment variables, keyring entries and KiCad projects
+> using `tecnokey` / `TecnoKey.*` / `TECNOKEY-PLUGIN` remain readable for compatibility.
 
 > Version **2.0.0**. Verified on Linux (CachyOS/Arch) with Rust 1.98.1, Node 24.19.0 and
 > KiCad 10.0.9. Executed tests and actual results are recorded in
@@ -36,7 +39,7 @@ portable KiCad libraries using `${KIPRJMOD}`.
 - **Automatic KiCad 5 conversion:** legacy `(module ...)` footprints are converted with
   `kicad-cli fp upgrade` when available or by rewriting the header to `(footprint ...)`; legacy
   `.lib` symbol libraries use `kicad-cli sym upgrade`.
-- Safe KiCad project import: preview of files to create/modify, conflicts, `.tecnokey.bak`
+- Safe KiCad project import: preview of files to create/modify, conflicts, `.kiparthub.bak`
   backups, atomic writes, idempotent re-import and `${KIPRJMOD}` paths.
 - `.kicad_sym` symbols, `.kicad_mod`/`.pretty` footprints, STEP/STP/WRL 3D models, PDF datasheets,
   `sym-lib-table`/`fp-lib-table` library tables and `AGENTS.md` with a managed section and markers.
@@ -48,7 +51,7 @@ portable KiCad libraries using `${KIPRJMOD}`.
   library.
 - **Create blank KiCad project** from Home or with `kiparthub project create`: creates a new folder
   with `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`, `fp-lib-table`, the local
-  `tecnokey` library (symbols, footprints and 3D models), manifest and `AGENTS.md`, without
+  `kiparthub` library (symbols, footprints and 3D models), manifest and `AGENTS.md`, without
   overwriting existing folders.
 - **Farnell / Newark / element14 API v1.5:** native provider using the official Element14 Product
   Search API (`https://api.element14.com/catalog/products`, `versionNumber=1.5`, `term=any:…`,
@@ -86,13 +89,13 @@ portable KiCad libraries using `${KIPRJMOD}`.
 .
 ├── Cargo.toml                  # Cargo workspace
 ├── crates/
-│   ├── tecnokey-core/          # models, lifecycle, errors, config, HTTP, cache, SQLite
-│   ├── tecnokey-mouser/        # Mouser v1/v2 client, rate limit, alternatives
-│   ├── tecnokey-cse/           # CSE public catalog, authenticated KiCad ZIP download, fallback
-│   ├── tecnokey-providers/     # unified Mouser/CSE/DigiKey/Farnell/generic search and filters
-│   ├── tecnokey-kicad/         # S-expressions, symbols, footprints, tables, project, AGENTS.md, BOM
-│   ├── tecnokey-cad/           # safe ZIP reading, datasheets, 3D models, importer, validation
-│   └── tecnokey-cli/           # package for the `kiparthub` CLI binary (clap)
+│   ├── kiparthub-core/          # models, lifecycle, errors, config, HTTP, cache, SQLite
+│   ├── kiparthub-mouser/        # Mouser v1/v2 client, rate limit, alternatives
+│   ├── kiparthub-cse/           # CSE public catalog, authenticated KiCad ZIP download, fallback
+│   ├── kiparthub-providers/     # unified Mouser/CSE/DigiKey/Farnell/generic search and filters
+│   ├── kiparthub-kicad/         # S-expressions, symbols, footprints, tables, project, AGENTS.md, BOM
+│   ├── kiparthub-cad/           # safe ZIP reading, datasheets, 3D models, importer, validation
+│   └── kiparthub-cli/           # package for the `kiparthub` CLI binary (clap)
 ├── desktop/
 │   ├── frontend/               # Svelte 5 + TypeScript + Vite
 │   └── src-tauri/              # Tauri 2 backend and packaging configuration
@@ -105,22 +108,22 @@ portable KiCad libraries using `${KIPRJMOD}`.
 
 Key responsibilities:
 
-- **`tecnokey-core`**: shared types (`Component`, `PriceBreak`, `Alternative`, `ImportReport`),
+- **`kiparthub-core`**: shared types (`Component`, `PriceBreak`, `Alternative`, `ImportReport`),
   `LifecycleStatus`, configuration with `keyring`/0600 file, HTTP client with
   timeouts/retries/redaction/cancellation, JSON cache, rate limiter and SQLite catalog.
-- **`tecnokey-mouser`**: consumes only documented Mouser fields; never logs the API key.
-- **`tecnokey-kicad`**: edits KiCad text while preserving the rest of the file byte for byte;
-  updates only the `tecnokey` entry in library tables and only the block between `AGENTS.md`
+- **`kiparthub-mouser`**: consumes only documented Mouser fields; never logs the API key.
+- **`kiparthub-kicad`**: edits KiCad text while preserving the rest of the file byte for byte;
+  updates only the `kiparthub` entry in library tables and only the block between `AGENTS.md`
   markers.
-- **`tecnokey-cad`**: all-or-nothing import planned in memory, configurable ZIP limits
+- **`kiparthub-cad`**: all-or-nothing import planned in memory, configurable ZIP limits
   (`ArchiveLimits`), datasheets, 3D validation, pin/pad checks, manifest and backups.
-- **`tecnokey-providers`**: unified search over providers stored in SQLite; Mouser, CSE, DigiKey
+- **`kiparthub-providers`**: unified search over providers stored in SQLite; Mouser, CSE, DigiKey
   Product Information V4 (OAuth2 `client_credentials` +
   `POST /products/v4/search/keyword`), Farnell/Element14 Product Search API v1.5 and generic
   URL/JSON providers (placeholders `{query}`, `{api_key}`, `{username}`, `{email}`; HTTP Basic
   and/or `X-API-Key` header). Returns normalized results with provider, price, stock, SKU, status
   and datasheet/footprint/3D/pinout availability.
-- **`tecnokey-cse`**: uses the public search catalog and the authenticated download endpoint of
+- **`kiparthub-cse`**: uses the public search catalog and the authenticated download endpoint of
   the official Library Loader (credentials only in the HTTP Basic header, never in URLs); no
   scraping or CAPTCHA/authentication bypass. If the account or service is unavailable, manual ZIP
   import remains available.
@@ -164,7 +167,7 @@ sudo dpkg -i "target/release/bundle/deb/KiparThub Desktop_2.0.0_amd64.deb"
 ### CLI from source
 
 ```bash
-cargo install --path crates/tecnokey-cli
+cargo install --path crates/kiparthub-cli
 kiparthub --version
 ```
 
@@ -213,7 +216,7 @@ refused`. For development with reload use `tauri dev`.
 ## Desktop app usage
 
 1. **Home:** open a project by folder or `.kicad_pro`, view recent projects, create a **blank KiCad
-   project** with a name and destination folder (base KiCad files and the local `tecnokey` library),
+   project** with a name and destination folder (base KiCad files and the local `kiparthub` library),
    and validate the project structure.
 2. **Search:** enter a part number or keyword, optional manufacturer, mode and limit (1–50). Filter
    by lifecycle status, stock, datasheet and CAD resources; sort by relevance, status,
@@ -227,14 +230,14 @@ refused`. For development with reload use `tauri dev`.
    opens the import preview.
 5. **Import:** review detected resources, footprint pad preview, symbol pin list, license, warnings
    and conflicts. Click **Refresh preview**, then **Import into project**. Files to create/modify
-   and `.tecnokey.bak` backups are shown; undesirable lifecycle states and restrictive licenses
+   and `.kiparthub.bak` backups are shown; undesirable lifecycle states and restrictive licenses
    require explicit confirmation.
 6. **BOM:** click **Generate BOM from schematic** to read `.kicad_sch` components (hierarchical
    sheets included), group equivalent references and compute quantities. The editable table
    includes references, quantity, value, footprint, manufacturer, MPN, **unit price, currency,
    total**, **Mouser (availability, stock, SKU, status, URL)**, description, datasheet and
    supplier; rows can be added/removed, an existing CSV loaded and the CSV saved (default
-   `BOM.csv` in the project, with `.tecnokey.bak` backup). **Query Mouser (price/stock/URL)** looks
+   `BOM.csv` in the project, with `.kiparthub.bak` backup). **Query Mouser (price/stock/URL)** looks
    up each row by SKU or MPN and fills the quantity tier price, stock, status, availability, SKU
    and URL. **Totalize** recalculates each line total (quantity × unit price) and the
    **Component total** box shows sums per currency; editing quantity or price marks totals stale
@@ -334,7 +337,7 @@ kiparthub desktop
 
 ### Command compatibility
 
-The CLI keeps the main commands and options of the historical KiparThub/TecnoKey CLI (`search`,
+The CLI keeps the main commands and options of the historical KiparThub/KiparThub CLI (`search`,
 `import`, `import-file`, `validate-project`, `validate-3d`, `config`, `--json`, `--dry-run`,
 `--confirm`, `--allow-restricted-license`, environment variables and exit codes) and adds
 `component inspect`, `project list`, `project create`, `project components`, `history`,
@@ -350,10 +353,10 @@ authenticated KiCad ZIP use `kiparthub cse download` or the desktop UI.
 
 Mouser API key lookup order:
 
-1. Environment variables `TECNOKEY_MOUSER_API_KEY`, `MOUSER_API_KEY` (or legacy alias
+1. Environment variables `KIPARTHUB_MOUSER_API_KEY`, `MOUSER_API_KEY` (or legacy alias
    `MOUSER_APY_KEY`).
-2. **Global SQLite database** (`~/.local/share/tecnokey/tecnokey.db` or
-   `$TECNOKEY_DATA_DIR/tecnokey.db`), `app_credentials` table, value encrypted with AES-256-GCM.
+2. **Global SQLite database** (`~/.local/share/kiparthub/kiparthub.db` or
+   `$KIPARTHUB_DATA_DIR/kiparthub.db`), `app_credentials` table, value encrypted with AES-256-GCM.
    This is the primary storage when saving from Settings, Providers or the CLI.
 3. Read-compatibility fallback: OS credential store (`keyring`) and `config.json` with `0600`
    permissions (existing credentials are automatically migrated to SQLite on app startup or
@@ -363,7 +366,7 @@ Credentials stored in SQLite are synchronized with the seeded `Mouser` and `Comp
 Engine` providers in the `providers` table. Passwords/API keys are never shown in the UI, CLI, logs,
 manifests or cache.
 
-`TECNOKEY_CONFIG_DIR`, `TECNOKEY_CACHE_DIR` and `TECNOKEY_DATA_DIR` isolate those paths (useful for
+`KIPARTHUB_CONFIG_DIR`, `KIPARTHUB_CACHE_DIR` and `KIPARTHUB_DATA_DIR` isolate those paths (useful for
 tests). `config.example.json` shows the supported non-secret options:
 
 ```json
@@ -379,7 +382,7 @@ tests). `config.example.json` shows the supported non-secret options:
 
 - Configure in **Settings → Component Search Engine account** or with
   `kiparthub config set-cse --email …` (password read from stdin unless `--password` is passed).
-- Lookup order: `TECNOKEY_CSE_EMAIL`/`TECNOKEY_CSE_PASSWORD` (or `CSE_EMAIL`/`CSE_PASSWORD`)
+- Lookup order: `KIPARTHUB_CSE_EMAIL`/`KIPARTHUB_CSE_PASSWORD` (or `CSE_EMAIL`/`CSE_PASSWORD`)
   environment variables, encrypted global SQLite database, OS credential store and finally
   `config.json` with `0600` permissions (automatically migrated to SQLite).
 - The password only travels in the HTTP Basic header to the download endpoint; it never appears in
@@ -452,30 +455,30 @@ the endpoint or format changes, manual ZIP import remains available.
 - Blank project creation: from **Home → Create blank KiCad project** or
   `kiparthub project create --parent <folder> --name <name>`. Creates `<folder>/<name>/` with
   `<name>.kicad_pro`, `<name>.kicad_sch`, `<name>.kicad_pcb`, `sym-lib-table`, `fp-lib-table`
-  (`tecnokey` entry using `${KIPRJMOD}`), `libraries/symbols/TecnoKey.kicad_sym`,
-  `libraries/footprints/TecnoKey.pretty/`, `libraries/3dmodels/`, `datasheets/`,
-  `.tecnokey/manifest.json` and `AGENTS.md`; invalid names and existing folders are rejected.
+  (`kiparthub` entry using `${KIPRJMOD}`), `libraries/symbols/KiparThub.kicad_sym`,
+  `libraries/footprints/KiparThub.pretty/`, `libraries/3dmodels/`, `datasheets/`,
+  `.kiparthub/manifest.json` and `AGENTS.md`; invalid names and existing folders are rejected.
 - Select by folder or `.kicad_pro` file; `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`,
-  `fp-lib-table`, `AGENTS.md` and `.tecnokey/manifest.json` are detected.
+  `fp-lib-table`, `AGENTS.md` and `.kiparthub/manifest.json` are detected.
 - Structure created inside the project:
 
 ```
 project/
 ├── libraries/
-│   ├── symbols/TecnoKey.kicad_sym
-│   ├── footprints/TecnoKey.pretty/<MPN>.kicad_mod
+│   ├── symbols/KiparThub.kicad_sym
+│   ├── footprints/KiparThub.pretty/<MPN>.kicad_mod
 │   └── 3dmodels/<MPN>.step | .stp | .wrl
 ├── datasheets/<Manufacturer>/<MPN>.pdf
-├── sym-lib-table          # "tecnokey" entry using ${KIPRJMOD}
-├── fp-lib-table           # "tecnokey" entry using ${KIPRJMOD}
+├── sym-lib-table          # "kiparthub" entry using ${KIPRJMOD}
+├── fp-lib-table           # "kiparthub" entry using ${KIPRJMOD}
 ├── AGENTS.md              # managed section between markers
-└── .tecnokey/manifest.json
+└── .kiparthub/manifest.json
 ```
 
-- Only the `tecnokey` entry in library tables and the block between `AGENTS.md` markers are
+- Only the `kiparthub` entry in library tables and the block between `AGENTS.md` markers are
   updated; foreign entries and user text are preserved.
 - Before writing, a plan is computed in memory (files to create/modify and conflicts) and shown in
-  the UI/CLI (`--dry-run`). Backups use `.tecnokey.bak` and writes are atomic (`.tecnokey.tmp` +
+  the UI/CLI (`--dry-run`). Backups use `.kiparthub.bak` and writes are atomic (`.kiparthub.tmp` +
   rename).
 - The schematic, PCB and global KiCad libraries are never modified automatically.
 - Deduplication uses normalized MPN; re-importing updates without duplicating symbols, footprints,
@@ -513,9 +516,9 @@ KiparThub creates or updates `AGENTS.md` at the root of the KiCad project, prese
 and replacing only this block:
 
 ```markdown
-<!-- TECNOKEY-PLUGIN:START -->
+<!-- KIPARTHUB-PLUGIN:START -->
 ...
-<!-- TECNOKEY-PLUGIN:END -->
+<!-- KIPARTHUB-PLUGIN:END -->
 ```
 
 It includes project description, structure, naming conventions, sources and licenses, instructions
@@ -607,7 +610,7 @@ The Rust test suite covers, among others:
 - Project paths are resolved under the project root; datasheets and models use sanitized names and
   generated paths use `${KIPRJMOD}`.
 - Writes use temporary files and atomic rename; existing modified files are backed up once as
-  `.tecnokey.bak`.
+  `.kiparthub.bak`.
 - Global KiCad libraries, schematics, PCBs and files outside the project are not modified; no
   destructive commands are executed on real projects.
 - Download limits and timeout are configurable in `config.json` (`max_download_mb`,

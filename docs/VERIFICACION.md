@@ -16,16 +16,17 @@ Resultado:
 
 - `cargo fmt --all -- --check`: correcto.
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto, sin avisos.
-- `cargo test --workspace`: **96 pruebas propias, 96 OK, 0 fallos, 0 omitidas**:
-  - `tecnokey-cad`: 23 (archivo ZIP/seguridad, `.pretty`, licencias, datasheet, modelos 3D,
+- `cargo test --workspace`: **97 pruebas propias, 97 OK, 0 fallos, 0 omitidas**:
+  - `kiparthub-cad`: 23 (archivo ZIP/seguridad, `.pretty`, licencias, datasheet, modelos 3D,
     importador completo, dry-run, idempotencia, pines/pads, proyecto movido, manifiesto corrupto,
     vigilancia de Descargas, conversión automática KiCad 5 con/sin `kicad-cli`).
-  - `tecnokey-core`: 19 (estados comerciales, filtros, caché, configuración 0600, redacción de URL,
+  - `kiparthub-core`: 20 (estados comerciales, filtros, caché, configuración 0600, redacción de URL,
     rate limit, catálogo SQLite/migraciones, limpieza de caché sin borrar importados; cifrado
     AES-GCM, respaldo de clave maestra en archivo 0600, persistencia y actualización de proveedores
     conservando secretos; credenciales globales Mouser/CSE cifradas en SQLite, sincronización con
-    proveedores y migración desde `config.json`).
-  - `tecnokey-providers`: 7 (proveedor genérico: mapeo, Basic/API key, filtros de recursos;
+    proveedores y migración desde `config.json`; migración de directorio heredado
+    `tecnokey`→`kiparthub` y renombrado de base de datos).
+  - `kiparthub-providers`: 7 (proveedor genérico: mapeo, Basic/API key, filtros de recursos;
     proveedor deshabilitado/seleccionado; Mouser normalizado; DigiKey OAuth2 + búsqueda por
     palabra clave con transporte simulado; DigiKey sin credenciales con error claro; Farnell API
     v1.5 con HTTP simulado: parámetros, mapeo de producto/precio/stock/estado y error claro sin
@@ -33,17 +34,17 @@ Resultado:
   - `kiparthub-desktop` (backend Tauri): 2 (la biblioteca local refleja la presencia real de
     símbolo, huella, modelo 3D y datasheet en el proyecto; mapeo de resultado de proveedor a
     componente importable con precio, stock y ciclo de vida).
-  - `tecnokey-mouser`: 12 (endpoints v1/v2, parseo de precios/stock/encapsulado, clave inválida sin
+  - `kiparthub-mouser`: 12 (endpoints v1/v2, parseo de precios/stock/encapsulado, clave inválida sin
     fuga, caché sin clave, reintento 503, credenciales ausentes, stock≠activo, cancelación,
     alternativas con fuente/fecha/nota de compatibilidad; BOM: elección de escala por cantidad y
     enriquecimiento con precio/stock/SKU/estado/URL/total; no encontrado y credenciales ausentes).
-  - `tecnokey-kicad`: 14 (6 de integración: S-expressions, símbolos/propiedades/pines,
+  - `kiparthub-kicad`: 14 (6 de integración: S-expressions, símbolos/propiedades/pines,
     huellas/modelos, tablas preservando entradas ajenas/CRLF, `AGENTS.md` preservado y marcadores
     dañados; 5 de BOM: lectura de esquemático/subhojas, agrupación y cantidades, CSV con
     comillas/comas/cabeceras en español, precio/moneda/total/Mouser, respaldo y BOM del ejemplo;
     3 de proyecto en blanco: archivos/tablas/biblioteca, rechazo de existentes/nombres inválidos y
     carpeta destino inexistente).
-  - `tecnokey-cse`: 10 (búsqueda pública y parseo, descarga con cabecera Basic y `st=4&lt=4` sin
+  - `kiparthub-cse`: 10 (búsqueda pública y parseo, descarga con cabecera Basic y `st=4&lt=4` sin
     credenciales en URL, mapeo 401/errores, rechazo de no-ZIP, prueba de cuenta con mock;
     importación BOM: solo añade faltantes, omite existentes sin red y error de cuenta ausente).
   - `kiparthub-cli` (integración): 7 (ayuda/versión/comandos, inspección, dry-run, importación
@@ -80,7 +81,7 @@ Resultado:
   usuario; se validaron compilación, pruebas del backend y construcción del bundle.
 - **Renombrado de binarios y documentación:** los binarios pasan a llamarse `kiparthub` (CLI,
   paquete `kiparthub-cli`) y `kiparthub-desktop` (escritorio, paquete `kiparthub-desktop`,
-  producto Tauri `KiparThub Desktop`); se conservan los identificadores internos `tecnokey` por
+  producto Tauri `KiparThub Desktop`); se conservan los identificadores internos `kiparthub` por
   compatibilidad. `README.md` es la documentación principal en inglés y `README.es.md` la
   secundaria en español.
 
@@ -88,8 +89,8 @@ Resultado:
 
 ```bash
 target/debug/kiparthub validate-project --project examples/proyecto-ejemplo
-kicad-cli sym export svg -o /tmp/.../svg proyecto/libraries/symbols/TecnoKey.kicad_sym
-kicad-cli fp export svg -D KIPRJMOD=proyecto -o /tmp/.../fp proyecto/libraries/footprints/TecnoKey.pretty
+kicad-cli sym export svg -o /tmp/.../svg proyecto/libraries/symbols/KiparThub.kicad_sym
+kicad-cli fp export svg -D KIPRJMOD=proyecto -o /tmp/.../fp proyecto/libraries/footprints/KiparThub.pretty
 ```
 
 Resultado real:
@@ -109,7 +110,7 @@ Resultado real:
 
 ## 4. Mouser real (con credenciales disponibles del usuario)
 
-Comandos ejecutados con la configuración existente `~/.config/tecnokey/config.json` (sin imprimir
+Comandos ejecutados con la configuración existente `~/.config/kiparthub/config.json` (sin imprimir
 la clave; caché y datos aislados en `/tmp/opencode/tecnokey-real`):
 
 ```bash
@@ -129,7 +130,7 @@ Resultados reales:
 - Importación real de metadatos de `LM358` (Diodes Incorporated, estado desconocido): **rc=0**;
   creó tablas, biblioteca de símbolos vacía válida, manifiesto y `AGENTS.md` con advertencias de
   CAD ausente y estado desconocido; no inventó símbolo/huella/modelo.
-- Descarga real del datasheet: Mouser devolvió contenido que no comenzaba con `%PDF-`; TecnoKey lo
+- Descarga real del datasheet: Mouser devolvió contenido que no comenzaba con `%PDF-`; KiparThub lo
   rechazó como **«Datasheet inválido»**, conservó la URL original en el manifiesto y registró el
   aviso para reintentar. No se pudo completar una descarga real de PDF en este entorno.
 - La salida JSON/err no contenía `apiKey` ni el valor de la clave.
@@ -195,8 +196,8 @@ Resultados reales:
 
 - Inventario en `~/.local/share/kicad/10.0/scripting/plugins/org_tecnokey_componentes`:
   `__init__.py`, `icon.png`, `LICENSE`, `lib/tecnokey/*` (incluida UI tkinter) y `__pycache__`;
-  todos propiedad de TecnoKey. No había instalación IPC ni accesos directos.
-- Respaldo: `~/.local/share/tecnokey/backups/org_tecnokey_componentes-swig-1.0.0-2026-12-18.tar.gz`
+  todos propiedad de KiparThub. No había instalación IPC ni accesos directos.
+- Respaldo: `~/.local/share/kiparthub/backups/org_tecnokey_componentes-swig-1.0.0-2026-12-18.tar.gz`
   y lista `.files.txt`.
 - Retirado únicamente ese directorio; el directorio `scripting/plugins` quedó vacío.
   Se preservaron KiCad, otros plugins, proyectos y la configuración/caché del usuario.
@@ -207,7 +208,7 @@ Resultados reales:
 
 - BOM y UI: lectura de esquemático/subhojas, agrupación y cantidades, CSV con precio unitario,
   moneda, total por línea, columnas Mouser y cabeceras en español/alias; botón **Totalizar** y
-  cuadro **Total de componentes** por moneda; edición en tabla y respaldo `.tecnokey.bak`.
+  cuadro **Total de componentes** por moneda; edición en tabla y respaldo `.kiparthub.bak`.
 - BOM + Mouser real: sobre una copia temporal del esquemático de ejemplo sustituyendo el MPN por
   `NE555P`/Texas Instruments, `kiparthub bom --lookup-mouser` devolvió una coincidencia real:
   precio 0,524 EUR, total 0,524 EUR, SKU `595-NE555P`, stock 59.699, disponible=true, estado
@@ -221,7 +222,7 @@ Resultados reales:
 - Migración SQLite 2 crea `providers` y siembra Mouser/CSE por defecto; la migración 3 añade
   DigiKey por defecto (capacidad inicial solo datasheet) y la migración 5 añade Farnell
   (`api.element14.com`, tienda `es.farnell.com`). Los secretos se cifran con AES-256-GCM
-  (clave maestra en keyring y respaldo en `~/.config/tecnokey/providers.key` 0600) y se comprueba
+  (clave maestra en keyring y respaldo en `~/.config/kiparthub/providers.key` 0600) y se comprueba
   que en el archivo SQLite no aparece el texto plano.
 - La búsqueda unificada se probó con Mouser simulado, proveedor genérico simulado (cabecera Basic,
   API key en URL, filtros por huella/3D/pinout y proveedor seleccionado/deshabilitado) y DigiKey
@@ -249,10 +250,10 @@ Resultados reales:
 - Migración SQLite 4 crea `app_credentials`; la clave de Mouser y el email/contraseña de CSE se
   guardan cifrados con AES-256-GCM y se sincronizan con los proveedores sembrados `Mouser` y
   `Component Search Engine`.
-- Las pruebas de `tecnokey-core` y la integración CLI comprueban que los secretos no aparecen en
-  texto plano en `tecnokey.db`, que `config.json` ya no recibe secretos nuevos, que `config
+- Las pruebas de `kiparthub-core` y la integración CLI comprueban que los secretos no aparecen en
+  texto plano en `kiparthub.db`, que `config.json` ya no recibe secretos nuevos, que `config
   status` informa del origen «base de datos SQLite global (cifrada)» y que un `config.json`
-  heredado se migra a SQLite eliminando sus claves antiguas (con `TECNOKEY_DISABLE_KEYRING=1` en
+  heredado se migra a SQLite eliminando sus claves antiguas (con `KIPARTHUB_DISABLE_KEYRING=1` en
   pruebas para no tocar el keyring del usuario).
 - Las variables de entorno siguen teniendo prioridad y se mantiene lectura compatible de
   keyring/`config.json`; no se ejecutó una prueba real de Mouser/CSE en esta sesión.
@@ -260,8 +261,8 @@ Resultados reales:
 ## 7.5 Sincronización de la biblioteca local con el proyecto abierto
 
 - `project_components` usa el manifiesto del proyecto abierto como fuente de verdad, lo enriquece
-  con el catálogo y verifica los archivos reales: bloque en `TecnoKey.kicad_sym`, `.kicad_mod` en
-  `TecnoKey.pretty`, modelo en `libraries/3dmodels` y datasheet local. Un componente importado
+  con el catálogo y verifica los archivos reales: bloque en `KiparThub.kicad_sym`, `.kicad_mod` en
+  `KiparThub.pretty`, modelo en `libraries/3dmodels` y datasheet local. Un componente importado
   solo con metadatos de Mouser (sin CAD) se muestra con distintivos atenuados y el aviso «Solo
   metadatos».
 - La pestaña Biblioteca refresca al entrar y con **Actualizar** tanto los componentes como
@@ -292,12 +293,32 @@ Resultados reales:
 - Petición verificada con HTTP simulado: `versionNumber=1.5`, `term=any:<consulta>`,
   `storeInfo.id`, `resultsSettings.responseGroup=large`, `callInfo.responseDataFormat=JSON` y
   `callInfo.apiKey`; la redacción de `callInfo.apiKey` en URLs/errores está cubierta en
-  `tecnokey-core`.
+  `kiparthub-core`.
 - Mapeo verificado con respuesta JSON de ejemplo: MPN, marca, descripción, SKU, datasheet,
   `productURL`, precio por escala (`from`/`cost`), stock (`inv`), estado (`releaseStatusCode`) y
   moneda deducida de la tienda. Sin API key devuelve error claro.
 - **No se ejecutó una búsqueda real contra la API de Farnell** porque no se dispuso de una API key
   en el entorno; la API no entrega CAD (solo metadatos/datasheet).
+
+## 7.8 Rebranding completo a KiparThub
+
+- **Datos y configuración:** directorios `~/.config/kiparthub`, `~/.local/share/kiparthub` y
+  `~/.cache/kiparthub`, base `kiparthub.db`, variables `KIPARTHUB_*`, servicio keyring
+  `kiparthub-desktop` y `providers.key` en el nuevo directorio de configuración.
+- **Compatibilidad:** al primer arranque se copia el directorio heredado `tecnokey` al nuevo
+  `kiparthub` y se renombra `tecnokey.db` a `kiparthub.db` si el nuevo no existe; las variables
+  `TECNOKEY_*`, el keyring `tecnokey-desktop` y `config.json` siguen siendo legibles como respaldo.
+- **KiCad:** nombres nuevos `KiparThub.kicad_sym`, `KiparThub.pretty`, `.kiparthub/manifest.json`,
+  copias `.kiparthub.bak`/`.kiparthub.tmp`, apodo de biblioteca `kiparthub` y marcadores
+  `KIPARTHUB-PLUGIN`. Los proyectos heredados con `tecnokey`, `TecnoKey.*`, `.tecnokey/manifest.json`
+  y `TECNOKEY-PLUGIN` se siguen leyendo/validando y el bloque `AGENTS.md` se migra al actualizarlo.
+- **Código:** crates renombrados a `kiparthub-core`, `kiparthub-mouser`, `kiparthub-cse`,
+  `kiparthub-providers`, `kiparthub-kicad`, `kiparthub-cad` y `kiparthub-cli`; el tipo de error
+  pasa a `KiparThubError`. El fixture `examples/proyecto-ejemplo` se conserva en formato heredado
+  para probar compatibilidad.
+- Verificado con 97 pruebas, `clippy` limpio, `svelte-check` 0 errores y binarios release
+  reconstruidos. La migración automática de los directorios reales del usuario se ejecutará al
+  arrancar el nuevo binario.
 
 ## 8. Limitaciones honestas de esta verificación
 

@@ -8,40 +8,40 @@ SQLite. No depende de Python ni del antiguo plugin IPC/SWIG.
 
 ## Arquitectura
 
-- `crates/tecnokey-core`: modelos (`Component`, `PriceBreak`, `Alternative`, `ImportReport`),
+- `crates/kiparthub-core`: modelos (`Component`, `PriceBreak`, `Alternative`, `ImportReport`),
   estados comerciales normalizados (`LifecycleStatus`), errores con códigos de salida, configuración
   (`Config`, `keyring`, archivo 0600), cliente HTTP (`ureq` con transporte inyectable), caché JSON,
   limitador de peticiones, filtros/ordenación y catálogo SQLite (`Catalog`, migraciones).
-- `crates/tecnokey-mouser`: cliente de la API oficial de Mouser v1/v2, parseo de campos
+- `crates/kiparthub-mouser`: cliente de la API oficial de Mouser v1/v2, parseo de campos
   documentados, caché sin credenciales, rate limit 30/min, cancelación con `AtomicBool`,
   alternativas activas con diferencias/fuente/fecha y nota de compatibilidad.
-- `crates/tecnokey-cse`: búsqueda en el catálogo público de CSE (`alligatorHandler.php`),
+- `crates/kiparthub-cse`: búsqueda en el catálogo público de CSE (`alligatorHandler.php`),
   descarga autenticada del ZIP KiCad con HTTP Basic y el endpoint del Library Loader oficial
   (`/ga/model.php?st=4&lt=4&partID=…`), prueba de cuenta y clasificación de ZIP; mantiene apertura
   web e importación manual como respaldo. No hay scraping ni elusión de CAPTCHA/autenticación.
-- `crates/tecnokey-kicad`: parser/editor de S-expressions preservando el texto existente,
+- `crates/kiparthub-kicad`: parser/editor de S-expressions preservando el texto existente,
   `symbol_lib`, `footprint_lib`, `lib_tables`, `project`, `blank_project` (creación de proyecto
   KiCad en blanco con archivos base y biblioteca local asociada), `agents_md`, `bom`. Actualiza solo la
-  entrada `tecnokey` de las tablas y solo el bloque entre `<!-- TECNOKEY-PLUGIN:START -->` y
-  `<!-- TECNOKEY-PLUGIN:END -->`. `bom` lee `.kicad_sch` y subhojas, agrupa componentes por
+  entrada `kiparthub` de las tablas y solo el bloque entre `<!-- KIPARTHUB-PLUGIN:START -->` y
+  `<!-- KIPARTHUB-PLUGIN:END -->`. `bom` lee `.kicad_sch` y subhojas, agrupa componentes por
   Value/Footprint/Manufacturer/MPN/Description/Datasheet/Supplier, calcula cantidades y
   serializa/parsea CSV editable con cabeceras `References,Quantity,Value,Footprint,Manufacturer,
   MPN,Description,Datasheet,Supplier,Unit Price,Currency,Total,Mouser SKU,Mouser Stock,Mouser
   Status,Mouser Available,Mouser URL`. El enriquecimiento Mouser vive en
-  `tecnokey-mouser::bom_lookup` (precio según escala de cantidad, stock, SKU, estado, URL) y la
-  importación de componentes faltantes del esquemático en `tecnokey-cse::bom_import` (omite los ya
+  `kiparthub-mouser::bom_lookup` (precio según escala de cantidad, stock, SKU, estado, URL) y la
+  importación de componentes faltantes del esquemático en `kiparthub-cse::bom_import` (omite los ya
   presentes en proyecto/manifiesto/bibliotecas).
-- `crates/tecnokey-providers`: búsqueda unificada sobre `ProviderConfig` de SQLite (Mouser, CSE,
+- `crates/kiparthub-providers`: búsqueda unificada sobre `ProviderConfig` de SQLite (Mouser, CSE,
   DigiKey Product Information V4 con OAuth2 `client_credentials`, Farnell/Element14 Product
   Search API v1.5 y genérico por URL/JSON con placeholders y Basic/X-API-Key), filtros por recurso
   y normalización de resultados por proveedor. Los proveedores/secretos cifrados viven en
-  `tecnokey-core::providers` y `Catalog` (migración 2, migración 3 que siembra DigiKey y
+  `kiparthub-core::providers` y `Catalog` (migración 2, migración 3 que siembra DigiKey y
   migración 5 que siembra Farnell; AES-256-GCM con clave maestra en keyring o archivo 0600).
-- `crates/tecnokey-cad`: lectura segura de ZIP (límites `ArchiveLimits`, sin extraer a disco),
+- `crates/kiparthub-cad`: lectura segura de ZIP (límites `ArchiveLimits`, sin extraer a disco),
   clasificación de recursos, datasheets, validación 3D y pines/pads, importador con plan en
-  memoria, escrituras atómicas y copias `.tecnokey.bak`, validación de proyecto y vigilancia de
+  memoria, escrituras atómicas y copias `.kiparthub.bak`, validación de proyecto y vigilancia de
   Descargas.
-- `crates/tecnokey-cli`: paquete `kiparthub-cli`, binario `kiparthub` con clap (comandos
+- `crates/kiparthub-cli`: paquete `kiparthub-cli`, binario `kiparthub` con clap (comandos
   `search`, `import`, `import-file`, `validate-project`, `validate-3d`, `component inspect`,
   `project list|components|create`, `history`, `cse search|test|download`,
   `config set-key|clear-key|set-cse|clear-cse|clear-cache`, `desktop`).
@@ -58,7 +58,7 @@ SQLite. No depende de Python ni del antiguo plugin IPC/SWIG.
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo test -p tecnokey-cad importer::tests::full_import_preserves_foreign_entries_and_generates_agents -- --nocapture
+cargo test -p kiparthub-cad importer::tests::full_import_preserves_foreign_entries_and_generates_agents -- --nocapture
 cargo test -p kiparthub-cli --test cli
 
 # Frontend
@@ -115,8 +115,8 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
 - La versión `2.0.0` aparece en `Cargo.toml` (workspace), `desktop/src-tauri/tauri.conf.json` y
   `desktop/frontend/package.json`; mantenerlas sincronizadas.
 - Las pruebas no deben hacer peticiones reales a Mouser ni usar configuración/caché del usuario:
-  usar transporte simulado (`HttpTransport`) y aislar con `TECNOKEY_CONFIG_DIR`,
-  `TECNOKEY_CACHE_DIR`, `TECNOKEY_DATA_DIR`.
+  usar transporte simulado (`HttpTransport`) y aislar con `KIPARTHUB_CONFIG_DIR`,
+  `KIPARTHUB_CACHE_DIR`, `KIPARTHUB_DATA_DIR`.
 - `cargo test --workspace` incluye pruebas del backend Tauri (compila, sin abrir ventana). El
   frontend se valida con `npm run check`/`npm run build`.
 - Las pruebas de kicad-cli se ejecutan si `kicad-cli` está instalado; el ejemplo se valida con
@@ -140,17 +140,17 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   `.kicad_sch` ni `.kicad_pcb`.
 - **Importador:** validar marcadores de `AGENTS.md`, estado comercial y licencia **antes** de
   escribir; calcular todas las escrituras en memoria y aplicarlas con temporal + rename y backup
-  `.tecnokey.bak`. Reimportar debe ser idempotente. `rename_symbol` devuelve `(bloque_nuevo,
+  `.kiparthub.bak`. Reimportar debe ser idempotente. `rename_symbol` devuelve `(bloque_nuevo,
   nombre_antiguo)`.
 - **SQLite:** añadir cambios de esquema como nuevas entradas al array `MIGRATIONS` de
-  `tecnokey-core::catalog`; no editar migraciones ya publicadas. Limpiar caché no debe borrar
+  `kiparthub-core::catalog`; no editar migraciones ya publicadas. Limpiar caché no debe borrar
   proyectos ni componentes importados. La tabla `providers` (migración 2) guarda
   nombre/tipo/url/username/email/capacidades y secretos cifrados; nunca exponer `password` ni
   `api_key` en `ProviderView` ni en logs.
-- **Manifiesto/AGENTS.md:** `examples/proyecto-ejemplo/AGENTS.md` es un artefacto generado por
-  KiparThub (marcadores `TECNOKEY-PLUGIN`, solo editar entre marcadores); no confundirlo con este
-  archivo del repositorio. Los
-  `.tecnokey.bak` del ejemplo son copias esperadas.
+- **Manifiesto/AGENTS.md:** `examples/proyecto-ejemplo/AGENTS.md` es un fixture heredado
+  (formato `tecnokey`/`TECNOKEY-PLUGIN`) que se conserva para probar compatibilidad de lectura y
+  migración; en proyectos nuevos se generan marcadores `KIPARTHUB-PLUGIN`. No confundirlo con este
+  archivo del repositorio. Los `.tecnokey.bak` del ejemplo son copias heredadas esperadas.
 
 ## Seguridad
 
@@ -159,8 +159,8 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   imprimir credenciales en mensajes de error ni de configuración. Las credenciales globales de
   Mouser (`mouser_api_key`) y CSE (`cse_email`, `cse_password`) se guardan cifradas con AES-256-GCM
   en SQLite (tabla `app_credentials`, migración 4), sincronizadas con los proveedores sembrados
-  `Mouser`/`Component Search Engine`; las variables `TECNOKEY_MOUSER_API_KEY`, `MOUSER_API_KEY`,
-  `MOUSER_APY_KEY`, `TECNOKEY_CSE_EMAIL`/`TECNOKEY_CSE_PASSWORD` (`CSE_*`) tienen prioridad. Se
+  `Mouser`/`Component Search Engine`; las variables `KIPARTHUB_MOUSER_API_KEY`, `MOUSER_API_KEY`,
+  `MOUSER_APY_KEY`, `KIPARTHUB_CSE_EMAIL`/`KIPARTHUB_CSE_PASSWORD` (`CSE_*`) tienen prioridad. Se
   mantiene lectura compatible de keyring/`config.json` (0600) y migración automática a SQLite. La
   contraseña CSE solo viaja en la cabecera HTTP Basic, nunca en la URL.
 - En la conversión KiCad 5, `kicad-cli fp upgrade` requiere que el directorio de salida no exista;
@@ -191,11 +191,14 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
 - Mantener `README.md` en inglés como idioma principal y `README.es.md` en español como secundario;
   el resto de la documentación (`docs/PROVIDERS.md`, `docs/VERIFICACION.md`, `docs/MIGRACION.md`)
   se mantiene en español.
-- Los identificadores internos `tecnokey` (crates, directorios de datos `~/.config/tecnokey`,
-  `~/.local/share/tecnokey`, `tecnokey.db`, variables `TECNOKEY_*`, apodo de biblioteca KiCad
-  `tecnokey`, archivos `TecnoKey.kicad_sym`/`TecnoKey.pretty`, marcadores `TECNOKEY-PLUGIN`) se
-  conservan por compatibilidad; la marca visible y los binarios son KiparThub.
+- Todos los identificadores de la app usan KiparThub (`kiparthub`): crates, binarios, directorios
+  `~/.config/kiparthub`, `~/.local/share/kiparthub`, `~/.cache/kiparthub`, `kiparthub.db`,
+  variables `KIPARTHUB_*`, servicio keyring `kiparthub-desktop`, apodo KiCad `kiparthub`,
+  `KiparThub.kicad_sym`/`KiparThub.pretty`, `.kiparthub/manifest.json`, `.kiparthub.bak` y
+  marcadores `KIPARTHUB-PLUGIN`. Se mantiene compatibilidad de lectura/migración para datos,
+  variables de entorno, keyring y proyectos KiCad heredados con `tecnokey`/`TecnoKey.*`/
+  `TECNOKEY-PLUGIN`.
 - Distinguir siempre el `AGENTS.md` del repositorio del `AGENTS.md` generado dentro de proyectos
-  KiCad (marcadores de KiparThub / `TECNOKEY-PLUGIN`).
+  KiCad (marcadores de KiparThub / `KIPARTHUB-PLUGIN`).
 - No afirmar que Windows/macOS/AppImage/CI están validados si no se han compilado o probado
   realmente; registrar resultados reales en `docs/VERIFICACION.md`.

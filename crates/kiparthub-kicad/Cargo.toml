@@ -1,0 +1,16 @@
+[package]
+name = "kiparthub-kicad"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+getrandom.workspace = true
+kiparthub-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

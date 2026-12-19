@@ -19,23 +19,23 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 
 | Funcionalidad existente | Implementación Python | Implementación Rust | Pruebas | Estado |
 | --- | --- | --- | --- | --- |
-| Modelos de componente, precios, alternativas, informes | `models.py` | `tecnokey-core::models` | `tecnokey-core` unitarias, CLI, serialización | Completado |
-| Estados comerciales (activo/preferido/nuevo/NRND/LTB/EOL/obsoleto/descatalogado/desconocido) | `lifecycle.py` | `tecnokey-core::lifecycle` | Normalización, stock≠estado, confirmación, etiquetas | Completado |
-| Errores de dominio en español y códigos de salida | `errors.py`, `cli.py` | `tecnokey-core::error` | Mensajes, exit codes 0/1/2/3/4 | Completado |
-| Configuración, rutas OS, clave 0600 y compatibilidad `config.json` | `config.py` | `tecnokey-core::config` + `keyring` | Env vars, archivo 0600, sin fuga de clave | Completado |
-| Caché JSON con caducidad | `cache.py` | `tecnokey-core::cache` | Acierto, expiración, limpieza, sin secretos | Completado |
-| Cliente HTTP, reintentos, límites, redacción | `http.py` | `tecnokey-core::http` (ureq/rustls) | Simulado 503, tamaño, cancelación, `apiKey=***` | Completado |
-| Catálogo/historial persistente | solo manifiesto | `tecnokey-core::catalog` (SQLite + migraciones) | Migraciones, historial, limpiar sin borrar proyectos | Completado |
-| Cliente Mouser v1/v2, parseo, alternativas | `providers/mouser.py` | `tecnokey-mouser` | 9 pruebas simuladas + búsqueda real NE555P/LM358 | Completado |
-| CSE búsqueda y descarga autenticada ZIP KiCad | `providers/cse.py` (solo manual) | `tecnokey-cse` (catálogo público + descarga Basic con cuenta) | Búsqueda real, 401 real, mock descarga, ZIP | Completado (descarga autenticada pendiente de validar con cuenta del usuario) |
-| S-expression KiCad preservando texto | `sexpr.py`, `symbol_lib.py`, `footprint_lib.py`, `lib_tables.py` | `tecnokey-kicad` | 6 pruebas de formatos, exportación `kicad-cli` | Completado |
-| AGENTS.md con marcadores y catálogo | `agents_md.py` | `tecnokey-kicad::agents_md` | Preservación, marcadores dañados/duplicados | Completado |
-| Detección de proyecto y manifiesto | `project.py` | `tecnokey-kicad::project` + `tecnokey-cad::importer` | `.kicad_pro`, carpeta, manifiesto inválido | Completado |
-| ZIP seguro, `.pretty` y clasificación | `archive.py` | `tecnokey-cad::archive` | Traversal, absolutas, symlinks, ratio zip bomb, tamaños | Completado |
-| Datasheets PDF | `datasheet.py` | `tecnokey-cad::datasheet` | Firma/EOF, tamaño, dedupe, PDF heredado, fallo conserva URL | Completado |
-| Modelos 3D y validación geométrica | `model3d.py` | `tecnokey-cad::model3d` | STEP/WRL, escala, rotación, offset, dimensiones | Completado |
-| Correspondencia pines/pads | inexistente | `tecnokey-cad` + `tecnokey-kicad::symbol_lib` | Aviso de desajuste en importación | Completado |
-| Importación, backups, idempotencia, dry-run | `project.py` | `tecnokey-cad::importer` | Preview, conflictos, `.tecnokey.bak`, reimportación, proyecto movido | Completado |
+| Modelos de componente, precios, alternativas, informes | `models.py` | `kiparthub-core::models` | `kiparthub-core` unitarias, CLI, serialización | Completado |
+| Estados comerciales (activo/preferido/nuevo/NRND/LTB/EOL/obsoleto/descatalogado/desconocido) | `lifecycle.py` | `kiparthub-core::lifecycle` | Normalización, stock≠estado, confirmación, etiquetas | Completado |
+| Errores de dominio en español y códigos de salida | `errors.py`, `cli.py` | `kiparthub-core::error` | Mensajes, exit codes 0/1/2/3/4 | Completado |
+| Configuración, rutas OS, clave 0600 y compatibilidad `config.json` | `config.py` | `kiparthub-core::config` + `keyring` | Env vars, archivo 0600, sin fuga de clave | Completado |
+| Caché JSON con caducidad | `cache.py` | `kiparthub-core::cache` | Acierto, expiración, limpieza, sin secretos | Completado |
+| Cliente HTTP, reintentos, límites, redacción | `http.py` | `kiparthub-core::http` (ureq/rustls) | Simulado 503, tamaño, cancelación, `apiKey=***` | Completado |
+| Catálogo/historial persistente | solo manifiesto | `kiparthub-core::catalog` (SQLite + migraciones) | Migraciones, historial, limpiar sin borrar proyectos | Completado |
+| Cliente Mouser v1/v2, parseo, alternativas | `providers/mouser.py` | `kiparthub-mouser` | 9 pruebas simuladas + búsqueda real NE555P/LM358 | Completado |
+| CSE búsqueda y descarga autenticada ZIP KiCad | `providers/cse.py` (solo manual) | `kiparthub-cse` (catálogo público + descarga Basic con cuenta) | Búsqueda real, 401 real, mock descarga, ZIP | Completado (descarga autenticada pendiente de validar con cuenta del usuario) |
+| S-expression KiCad preservando texto | `sexpr.py`, `symbol_lib.py`, `footprint_lib.py`, `lib_tables.py` | `kiparthub-kicad` | 6 pruebas de formatos, exportación `kicad-cli` | Completado |
+| AGENTS.md con marcadores y catálogo | `agents_md.py` | `kiparthub-kicad::agents_md` | Preservación, marcadores dañados/duplicados | Completado |
+| Detección de proyecto y manifiesto | `project.py` | `kiparthub-kicad::project` + `kiparthub-cad::importer` | `.kicad_pro`, carpeta, manifiesto inválido | Completado |
+| ZIP seguro, `.pretty` y clasificación | `archive.py` | `kiparthub-cad::archive` | Traversal, absolutas, symlinks, ratio zip bomb, tamaños | Completado |
+| Datasheets PDF | `datasheet.py` | `kiparthub-cad::datasheet` | Firma/EOF, tamaño, dedupe, PDF heredado, fallo conserva URL | Completado |
+| Modelos 3D y validación geométrica | `model3d.py` | `kiparthub-cad::model3d` | STEP/WRL, escala, rotación, offset, dimensiones | Completado |
+| Correspondencia pines/pads | inexistente | `kiparthub-cad` + `kiparthub-kicad::symbol_lib` | Aviso de desajuste en importación | Completado |
+| Importación, backups, idempotencia, dry-run | `project.py` | `kiparthub-cad::importer` | Preview, conflictos, `.tecnokey.bak`, reimportación, proyecto movido | Completado |
 | CLI, JSON, dry-run y comandos nuevos | `cli.py` | `kiparthub-cli` (clap) | 5 pruebas de integración CLI | Completado |
 | GUI | `ui/tk_app.py` | Tauri 2 + Svelte 5 + TypeScript | `svelte-check` 0 errores, `vite build`, `cargo check/test`, bundle `.deb` | Completado |
 | Plugin IPC/SWIG y Python | `kicad_plugin/`, `src/`, `tools/` | No aplica (app independiente) | Retirado del repo y desinstalado del sistema | Completado |
@@ -44,8 +44,8 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 
 ## Etapas 2–13 — Implementación
 
-- Workspace Cargo con `tecnokey-core`, `tecnokey-mouser`, `tecnokey-cse`, `tecnokey-kicad`,
-  `tecnokey-cad`, `kiparthub-cli` y `desktop/src-tauri`; frontend Svelte 5 en `desktop/frontend`.
+- Workspace Cargo con `kiparthub-core`, `kiparthub-mouser`, `kiparthub-cse`, `kiparthub-kicad`,
+  `kiparthub-cad`, `kiparthub-cli` y `desktop/src-tauri`; frontend Svelte 5 en `desktop/frontend`.
 - Dependencias estables elegidas: Tauri 2.13, Svelte 5.61, Vite 8.4, TypeScript 5.9,
   ureq 2.12 (rustls), rusqlite 0.32 (SQLite embebido), zip 2.6, keyring 3.6, clap 4.6.
 - Mouser: endpoints v1/v2, pagos/cantidades, `Errors[]`, redacción de clave, rate limit 30/min,
@@ -64,7 +64,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 
 - `cargo fmt --all -- --check`: correcto.
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
-- `cargo test --workspace`: 96 pruebas propias pasan (23 cad, 19 core, 12 mouser, 10 cse, 7
+- `cargo test --workspace`: 97 pruebas propias pasan (23 cad, 20 core, 12 mouser, 10 cse, 7
   providers, 14 kicad, 9 integración CLI, 2 backend Tauri); ver `docs/VERIFICACION.md` para
   salida real.
 - Frontend: `npm run check` (svelte-check) 0 errores/0 avisos; `npm run build` correcto.

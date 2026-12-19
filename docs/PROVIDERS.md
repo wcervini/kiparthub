@@ -23,7 +23,7 @@ Fecha de verificación: **2026-12-19**.
 - **Autenticación:** clave de Search API como parámetro `apiKey` en la URL. KiparThub la redacta
   como `apiKey=***` en errores/mensajes; se guarda cifrada (AES-256-GCM) en la tabla SQLite global
   `app_credentials` y se sincroniza con el proveedor Mouser, nunca en caché, proyectos ni logs.
-- **Endpoints implementados en `tecnokey-mouser`:**
+- **Endpoints implementados en `kiparthub-mouser`:**
   - `POST /api/v2/search/keywordandmanufacturer?apiKey=...` con
     `SearchByKeywordMfrNameRequest { keyword, manufacturerName, records, pageNumber, searchOptions }`.
   - `POST /api/v2/search/partnumberandmanufacturer?apiKey=...` con `SearchByPartMfrNameRequest`.
@@ -60,7 +60,7 @@ Fecha de verificación: **2026-12-19**.
   `resultsSettings.offset=0`, `resultsSettings.numberOfResults=15`,
   `resultsSettings.refinements.filters=`, `resultsSettings.responseGroup=large`,
   `callInfo.responseDataFormat=JSON` y `callInfo.apiKey=<API key>`.
-- **Configuración en TecnoKey:** proveedor `farnell` (migración SQLite 5 siembra `Farnell` con URL
+- **Configuración en KiparThub:** proveedor `farnell` (migración SQLite 5 siembra `Farnell` con URL
   base `https://api.element14.com` y tienda por defecto `es.farnell.com`). Guardar la **API Key**
   en `api_key` (`callInfo.apiKey`; se admite `password` como respaldo) y el **storeInfo.id** en
   `username` (`es.farnell.com`, `uk.farnell.com`, `de.farnell.com`, `www.newark.com`,
@@ -115,7 +115,7 @@ Fecha de verificación: **2026-12-19**.
   documentación pública abierta de una API REST de búsqueda/descarga para plugins de terceros.
   Las referencias a `componentsearchengine.com/api/api.php` no son accesibles públicamente
   (403/Cloudflare) y no tienen esquema público verificable.
-- **Integración implementada en `tecnokey-cse` (sin scraping ni evasión de autenticación):**
+- **Integración implementada en `kiparthub-cse` (sin scraping ni evasión de autenticación):**
   - Búsqueda pública del catálogo usada por el plugin oficial:
     `https://eagle.componentsearchengine.com/alligatorHandler.php?use=EaglePlugin&detail=0&searchString=…`
     (devuelve `parts[]` con `PartID`, `PartNo`, `Manuf`, `Desc`, `Datasheet`, `ECAD_M`, `Has3D`,

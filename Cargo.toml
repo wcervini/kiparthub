@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/tecnokey-core",
-  "crates/tecnokey-mouser",
-  "crates/tecnokey-cse",
-  "crates/tecnokey-providers",
-  "crates/tecnokey-kicad",
-  "crates/tecnokey-cad",
-  "crates/tecnokey-cli",
+  "crates/kiparthub-core",
+  "crates/kiparthub-mouser",
+  "crates/kiparthub-cse",
+  "crates/kiparthub-providers",
+  "crates/kiparthub-kicad",
+  "crates/kiparthub-cad",
+  "crates/kiparthub-cli",
   "desktop/src-tauri",
 ]
 
@@ -38,12 +38,12 @@ open = "5.4"
 tauri = { version = "2.13", features = [] }
 tauri-build = { version = "2.5", features = [] }
 tauri-plugin-dialog = "2.9"
-tecnokey-core = { path = "crates/tecnokey-core" }
-tecnokey-mouser = { path = "crates/tecnokey-mouser" }
-tecnokey-cse = { path = "crates/tecnokey-cse" }
-tecnokey-providers = { path = "crates/tecnokey-providers" }
-tecnokey-kicad = { path = "crates/tecnokey-kicad" }
-tecnokey-cad = { path = "crates/tecnokey-cad" }
+kiparthub-core = { path = "crates/kiparthub-core" }
+kiparthub-mouser = { path = "crates/kiparthub-mouser" }
+kiparthub-cse = { path = "crates/kiparthub-cse" }
+kiparthub-providers = { path = "crates/kiparthub-providers" }
+kiparthub-kicad = { path = "crates/kiparthub-kicad" }
+kiparthub-cad = { path = "crates/kiparthub-cad" }
 
 [profile.release]
 strip = true
