@@ -417,6 +417,10 @@ API v1.5** (documented at <https://partner.element14.com/docs>):
   Farnell, `GBP` for UK/CPC, etc.).
 - **Capabilities:** prices, stock, product URL, datasheet and lifecycle status; the API does not
   provide symbols, footprints or 3D models, so results import metadata and available datasheets.
+- **Desktop panel:** dedicated **Farnell** tab with its own search box, results list, detail view
+  (SKU, price, stock, availability, lifecycle, datasheet) and **Import into project** action that
+  imports metadata and the available datasheet into the open KiCad project (optional confirmation
+  for undesirable lifecycle states).
 - **Verification:** covered by mocked HTTP tests (request parameters, API key redaction, product
   and price mapping, clear error without API key). No live Farnell API key was available in this
   environment, so a real API search has not been executed yet.

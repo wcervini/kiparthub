@@ -425,6 +425,10 @@ Element14/Farnell/Newark (documentación en <https://partner.element14.com/docs>
 - **Capacidades:** precios, stock, URL de producto, datasheet y estado comercial; la API no
   entrega símbolos, huellas ni modelos 3D, por lo que los resultados importan metadatos y
   datasheets disponibles.
+- **Panel de escritorio:** pestaña dedicada **Farnell** con buscador propio, listado de resultados,
+  detalle (SKU, precio, stock, disponibilidad, estado comercial, datasheet) y acción **Importar al
+  proyecto** que importa metadatos y el datasheet disponible al proyecto KiCad abierto (con
+  confirmación opcional para estados comerciales desaconsejados).
 - **Verificación:** cubierta con pruebas HTTP simuladas (parámetros de petición, redacción de la
   API key, mapeo de producto/precio y error claro sin API key). No se dispuso de una API key real
   de Farnell en este entorno, por lo que no se ha ejecutado todavía una búsqueda real.

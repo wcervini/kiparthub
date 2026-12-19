@@ -297,6 +297,11 @@ Resultados reales:
 - Mapeo verificado con respuesta JSON de ejemplo: MPN, marca, descripción, SKU, datasheet,
   `productURL`, precio por escala (`from`/`cost`), stock (`inv`), estado (`releaseStatusCode`) y
   moneda deducida de la tienda. Sin API key devuelve error claro.
+- **Panel de escritorio Farnell:** pestaña dedicada con buscador (`farnell_search` usa el proveedor
+  Farnell habilitado de SQLite), listado de resultados, ficha de detalle e importación al proyecto
+  abierto mediante `providers_import` (metadatos + datasheet, con confirmación opcional de estados
+  desaconsejados). Validado con `svelte-check` y compilación del frontend/backend; el clic en la UI
+  no se automatizó.
 - **No se ejecutó una búsqueda real contra la API de Farnell** porque no se dispuso de una API key
   en el entorno; la API no entrega CAD (solo metadatos/datasheet).
 

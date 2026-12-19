@@ -24,7 +24,7 @@
     ProviderImportSummary,
   } from './lib/types';
 
-  type Tab = 'inicio' | 'buscar' | 'cse' | 'importar' | 'bom' | 'providers' | 'biblioteca' | 'historial' | 'config';
+  type Tab = 'inicio' | 'buscar' | 'cse' | 'farnell' | 'importar' | 'bom' | 'providers' | 'biblioteca' | 'historial' | 'config';
   type ToastKind = 'ok' | 'error' | 'info';
 
   let theme = $state<'light' | 'dark'>('dark');
@@ -98,6 +98,14 @@
   let cseDownloading = $state('');
   let cseTestResult = $state<CseTestResult | null>(null);
 
+  let farnellQuery = $state('');
+  let farnellSearching = $state(false);
+  let farnellResults = $state<ProviderSearchResult[]>([]);
+  let farnellSelected = $state<ProviderSearchResult | null>(null);
+  let farnellImporting = $state(false);
+  let farnellAllowUnadvised = $state(false);
+  let farnellImportMessage = $state('');
+
   let bomRows = $state<BomRow[]>([]);
   let bomSchematic = $state('');
   let bomSchematicInput = $state('');
@@ -128,6 +136,9 @@
   }
 
   let providers = $state<ProviderView[]>([]);
+  const farnellProvider = $derived(
+    providers.find((provider) => provider.kind.toLowerCase() === 'farnell') ?? null,
+  );
   let providerForm = $state<ProviderInput>(emptyProviderForm());
   let providerBusy = $state(false);
   let providerSearchQuery = $state('');
@@ -1582,6 +1593,62 @@
     }
   }
 
+  async function runFarnellSearch() {
+    if (farnellQuery.trim().length < 2) {
+      notify('info', 'Introduce al menos 2 caracteres para buscar en Farnell.');
+      return;
+    }
+    if (farnellSearching) return;
+    farnellSearching = true;
+    farnellSelected = null;
+    farnellImportMessage = '';
+    try {
+      const results = await api.farnellSearch(farnellQuery.trim());
+      farnellResults = results;
+      farnellSelected = results[0] ?? null;
+      if (!results.length) {
+        notify('info', 'Farnell no devolvió resultados para esa búsqueda.');
+      }
+    } catch (error) {
+      notify('error', errorText(error));
+    } finally {
+      farnellSearching = false;
+    }
+  }
+
+  async function importFarnellResult(result: ProviderSearchResult) {
+    if (!project) {
+      notify('info', 'Abre un proyecto KiCad en Inicio antes de importar desde Farnell.');
+      return;
+    }
+    if (farnellImporting) return;
+    farnellImporting = true;
+    farnellImportMessage = '';
+    try {
+      const summary = await api.providersImport({
+        project: project.path,
+        items: [result],
+        allowUnadvised: farnellAllowUnadvised,
+        allowRestrictedLicense: false,
+      });
+      const item = summary.results[0];
+      farnellImportMessage = item
+        ? `${item.status}: ${item.message}`
+        : `Importados: ${summary.imported}; errores: ${summary.failed}.`;
+      if (summary.imported > 0) {
+        await Promise.all([refreshBiblioteca(), refreshHistory(), refreshRecent()]);
+      }
+      notify(
+        summary.imported > 0 ? 'ok' : 'error',
+        `Farnell · ${result.mpn}: ${item?.message ?? 'sin resultado'}`,
+      );
+    } catch (error) {
+      notify('error', errorText(error));
+    } finally {
+      farnellImporting = false;
+    }
+  }
+
   const activeResources = $derived(resourceBadges(selected ?? ({} as Component)));
   const importIsReady = $derived(!!importReport && !!project);
 </script>
@@ -1599,6 +1666,7 @@
       <button class:active={tab === 'inicio'} onclick={() => (tab = 'inicio')}>Inicio</button>
       <button class:active={tab === 'buscar'} onclick={() => (tab = 'buscar')}>Buscar Mouser</button>
       <button class:active={tab === 'cse'} onclick={() => (tab = 'cse')}>Component Search Engine</button>
+      <button class:active={tab === 'farnell'} onclick={() => { tab = 'farnell'; void refreshProviders(); }}>Farnell</button>
       <button class:active={tab === 'importar'} onclick={() => (tab = 'importar')}>Importar</button>
       <button class:active={tab === 'bom'} onclick={() => (tab = 'bom')}>BOM</button>
       <button class:active={tab === 'providers'} onclick={() => { tab = 'providers'; void refreshProviders(); }}>Proveedores</button>
@@ -1617,10 +1685,19 @@
     </div>
   </header>
 
-  {#if busyText || searching || importBusy || providerImporting}
+  {#if busyText || searching || importBusy || providerImporting || farnellSearching || farnellImporting}
     <div class="progress-bar" role="progressbar" aria-label="Operación en curso">
       <span class="progress-indeterminate"></span>
-      <span class="progress-label">{busyText || (searching ? 'Buscando…' : providerImporting ? 'Importando selección de proveedores…' : 'Importando…')}</span>
+      <span class="progress-label">
+        {busyText ||
+          (searching
+            ? 'Buscando…'
+            : farnellSearching
+              ? 'Buscando en Farnell…'
+              : providerImporting || farnellImporting
+                ? 'Importando…'
+                : 'Importando…')}
+      </span>
     </div>
   {/if}
 
@@ -2079,6 +2156,132 @@
               La descarga se hace con tu cuenta CSE mediante HTTP Basic sobre el endpoint KiCad del Library Loader.
               El ZIP se valida con las mismas reglas de seguridad que la importación manual y las huellas KiCad 5
               se convierten automáticamente a formato actual.
+            </p>
+          {/if}
+        </section>
+      </div>
+    {:else if tab === 'farnell'}
+      <section class="card search-panel">
+        <div class="card-head">
+          <div>
+            <h2>Farnell / Newark / element14 (API v1.5)</h2>
+            <p class="hint">
+              Búsqueda en la Product Search API v1.5 de Element14 usando el proveedor Farnell configurado
+              en Proveedores. Devuelve precios, stock, datasheet y estado comercial; la API no entrega CAD.
+            </p>
+          </div>
+          {#if farnellProvider && farnellProvider.enabled && farnellProvider.has_api_key}
+            <span class="badge ok">Farnell · {farnellProvider.username || 'es.farnell.com'}</span>
+          {:else}
+            <button onclick={() => (tab = 'providers')}>Configurar Farnell…</button>
+          {/if}
+        </div>
+        <div class="row">
+          <input
+            type="text"
+            bind:value={farnellQuery}
+            placeholder="2N7002P, NE555P, LM358…"
+            aria-label="Buscar en Farnell"
+            onkeydown={(e) => { if (e.key === 'Enter') void runFarnellSearch(); }}
+          />
+          {#if farnellSearching}
+            <button class="primary" disabled>Buscando…</button>
+          {:else}
+            <button class="primary" onclick={runFarnellSearch}>Buscar en Farnell</button>
+          {/if}
+        </div>
+        {#if !farnellProvider}
+          <div class="notice warn">No hay proveedor Farnell configurado. Añádelo en Proveedores.</div>
+        {:else if !farnellProvider.has_api_key}
+          <div class="notice warn">Configura la API Key de Farnell en Proveedores para buscar.</div>
+        {:else if !farnellProvider.enabled}
+          <div class="notice warn">El proveedor Farnell está deshabilitado en Proveedores.</div>
+        {/if}
+        <div class="actions">
+          <span class="hint inline">API: <code>api.element14.com/catalog/products?versionNumber=1.5</code> · Tienda: <code>{farnellProvider?.username || 'es.farnell.com'}</code></span>
+        </div>
+      </section>
+
+      <div class="results-layout">
+        <section class="card results-card">
+          <div class="card-head">
+            <h2>Resultados Farnell <span class="badge muted">{farnellResults.length}</span></h2>
+          </div>
+          {#if farnellResults.length === 0}
+            <div class="empty">Busca una referencia o palabra clave en Farnell / Element14.</div>
+          {:else}
+            <div class="results-list">
+              {#each farnellResults as result}
+                <button
+                  class="result-row"
+                  class:selected={farnellSelected !== null && providerResultKey(farnellSelected) === providerResultKey(result)}
+                  onclick={() => { farnellSelected = result; farnellImportMessage = ''; }}
+                >
+                  <div class="result-main">
+                    <strong>{result.mpn || '(sin MPN)'}</strong>
+                    <small>{result.manufacturer || 'Fabricante desconocido'}</small>
+                  </div>
+                  <p>{result.description || 'Sin descripción'}</p>
+                  <div class="result-meta">
+                    {#if result.sku}<span>SKU: {result.sku}</span>{/if}
+                    {#if result.unit_price !== null}<span>{result.unit_price} {result.currency}</span>{/if}
+                    {#if result.stock !== null}<span>Stock: {result.stock}</span>{/if}
+                    <span class:badge={true} class:ok={result.available} class:muted={!result.available}>{result.available ? 'Disponible' : 'No disponible'}</span>
+                    {#if result.has_datasheet}<span class="badge ok">Datasheet</span>{/if}
+                  </div>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </section>
+
+        <section class="card detail-card">
+          {#if !farnellSelected}
+            <div class="empty">Selecciona un resultado Farnell para ver sus detalles e importarlo al proyecto.</div>
+          {:else}
+            <div class="card-head">
+              <div>
+                <h2>{farnellSelected.mpn || '(sin MPN)'}</h2>
+                <p class="subtitle">{farnellSelected.manufacturer || 'Fabricante desconocido'} · Farnell / Element14</p>
+              </div>
+              <span class="badge muted">{farnellSelected.sku || 'sin SKU'}</span>
+            </div>
+            <p>{farnellSelected.description || 'Sin descripción'}</p>
+            <dl class="facts">
+              <div><dt>Referencia</dt><dd>{farnellSelected.mpn || '—'}</dd></div>
+              <div><dt>Fabricante</dt><dd>{farnellSelected.manufacturer || '—'}</dd></div>
+              <div><dt>SKU Farnell</dt><dd>{farnellSelected.sku || '—'}</dd></div>
+              <div><dt>Precio</dt><dd>{farnellSelected.unit_price !== null ? `${farnellSelected.unit_price} ${farnellSelected.currency}`.trim() : (farnellSelected.price_text || '—')}</dd></div>
+              <div><dt>Stock</dt><dd>{farnellSelected.stock ?? 's/d'}</dd></div>
+              <div><dt>Disponibilidad</dt><dd>{farnellSelected.available ? 'Disponible' : 'No disponible'}</dd></div>
+              <div><dt>Estado comercial</dt><dd>{farnellSelected.lifecycle_label || '—'}</dd></div>
+              <div><dt>Datasheet</dt><dd>{farnellSelected.has_datasheet ? 'Disponible' : 'No indicado'}</dd></div>
+            </dl>
+            {#if !project}
+              <div class="notice warn">Abre un proyecto KiCad en Inicio antes de importar desde Farnell.</div>
+            {/if}
+            {#if farnellImportMessage}
+              <div class="notice">{farnellImportMessage}</div>
+            {/if}
+            <div class="actions">
+              <label><input type="checkbox" bind:checked={farnellAllowUnadvised} disabled={farnellImporting} /> Permitir estados desaconsejados</label>
+            </div>
+            <div class="actions">
+              {#if farnellImporting}
+                <button class="primary" disabled>Importando…</button>
+              {:else}
+                <button class="primary" onclick={() => farnellSelected && importFarnellResult(farnellSelected)} disabled={!project}>Importar al proyecto</button>
+              {/if}
+              {#if farnellSelected.datasheet_url}
+                <button onclick={() => openExternal(farnellSelected?.datasheet_url ?? '')}>Abrir datasheet</button>
+              {/if}
+              {#if farnellSelected.product_url || farnellSelected.source_url}
+                <button onclick={() => openExternal(farnellSelected?.product_url || farnellSelected?.source_url || '')}>Abrir ficha Farnell</button>
+              {/if}
+            </div>
+            <p class="hint">
+              Se importan metadatos y, si está disponible, el datasheet descargado desde Farnell.
+              La API v1.5 no proporciona símbolos, huellas ni modelos 3D.
             </p>
           {/if}
         </section>

@@ -592,6 +592,43 @@ async fn providers_search(request: ProviderSearchRequest) -> Result<Value, Strin
     .map_err(|e| format!("Error interno al buscar en proveedores: {e}"))?
 }
 
+#[tauri::command]
+async fn farnell_search(query: String) -> Result<Vec<ProviderSearchResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let catalog = Catalog::open(&catalog_path()).map_err(|e| e.to_string())?;
+        let providers = catalog.list_providers().map_err(|e| e.to_string())?;
+        let provider = providers
+            .iter()
+            .find(|provider| provider.kind.eq_ignore_ascii_case("farnell") && provider.enabled)
+            .or_else(|| {
+                providers
+                    .iter()
+                    .find(|provider| provider.kind.eq_ignore_ascii_case("farnell"))
+            })
+            .cloned()
+            .ok_or_else(|| {
+                "No hay proveedor Farnell configurado. Añádelo en Proveedores.".to_string()
+            })?;
+        if !provider.enabled {
+            return Err("El proveedor Farnell está deshabilitado en Proveedores.".to_string());
+        }
+        let request = ProviderSearchRequest {
+            query,
+            provider_id: Some(provider.id),
+            ..Default::default()
+        };
+        let response = search_providers(std::slice::from_ref(&provider), &request);
+        if response.results.is_empty() {
+            if let Some(error) = response.provider_errors.first() {
+                return Err(error.clone());
+            }
+        }
+        Ok(response.results)
+    })
+    .await
+    .map_err(|e| format!("Error interno al buscar en Farnell: {e}"))?
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct ProviderImportRequest {
@@ -1409,6 +1446,7 @@ pub fn run() {
             provider_save,
             provider_delete,
             providers_search,
+            farnell_search,
             providers_import,
             quit_app,
             project_components,

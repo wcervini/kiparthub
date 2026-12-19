@@ -28,6 +28,7 @@ import type {
   ProviderInput,
   ProviderSearchRequest,
   ProviderSearchResponse,
+  ProviderSearchResult,
   ProviderImportRequest,
   ProviderImportSummary,
 } from './types';
@@ -57,6 +58,8 @@ export const api = {
   providerDelete: (id: number) => invokeSafe<{ ok: boolean }>('provider_delete', { id }),
   providersSearch: (request: ProviderSearchRequest) =>
     invokeSafe<ProviderSearchResponse>('providers_search', { request }),
+  farnellSearch: (query: string) =>
+    invokeSafe<ProviderSearchResult[]>('farnell_search', { query }),
   providersImport: (request: ProviderImportRequest) =>
     invokeSafe<ProviderImportSummary>('providers_import', { request }),
   quitApp: () => invokeSafe<void>('quit_app'),
