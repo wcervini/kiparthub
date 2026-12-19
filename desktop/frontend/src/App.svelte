@@ -1043,12 +1043,16 @@
       mouser: 'https://api.mouser.com',
       cse: 'https://componentsearchengine.com',
       digikey: 'https://api.digikey.com',
+      farnell: 'https://api.element14.com',
       generic: '',
     };
     const previousDefault = defaults[providerForm.kind] || '';
     providerForm.kind = kind;
     if (!providerForm.url.trim() || providerForm.url.trim() === previousDefault) {
       providerForm.url = defaults[kind] || '';
+    }
+    if (kind === 'farnell' && !providerForm.username.trim()) {
+      providerForm.username = 'es.farnell.com';
     }
   }
 
@@ -1060,6 +1064,8 @@
         return 'Component Search Engine (CSE)';
       case 'digikey':
         return 'DigiKey API V4';
+      case 'farnell':
+        return 'Farnell / Element14 API v1.5';
       default:
         return 'Genérico (URL + JSON)';
     }
@@ -2431,7 +2437,7 @@
         <div class="form-grid">
           <label class="field">
             <span>Nombre *</span>
-            <input type="text" bind:value={providerForm.name} placeholder="Mouser / DigiKey / CSE / Mi proveedor" />
+            <input type="text" bind:value={providerForm.name} placeholder="Mouser / DigiKey / Farnell / CSE / Mi proveedor" />
           </label>
           <label class="field">
             <span>Tipo *</span>
@@ -2439,32 +2445,36 @@
               <option value="mouser">Mouser API</option>
               <option value="cse">Component Search Engine (CSE)</option>
               <option value="digikey">DigiKey (Product Information V4)</option>
+              <option value="farnell">Farnell / Element14 (API v1.5)</option>
               <option value="generic">Genérico (URL + JSON)</option>
             </select>
           </label>
           <label class="field wide">
             <span>URL * {providerForm.kind === 'generic' ? '(puede usar {query}, {api_key}, {username}, {email})' : ''}</span>
-            <input type="text" bind:value={providerForm.url} placeholder="https://api.digikey.com" />
+            <input type="text" bind:value={providerForm.url} placeholder={providerForm.kind === 'farnell' ? 'https://api.element14.com' : 'https://api.digikey.com'} />
           </label>
           <label class="field">
-            <span>{providerForm.kind === 'digikey' ? 'Usuario / Client ID' : 'Usuario (username)'}</span>
-            <input type="text" bind:value={providerForm.username} placeholder={providerForm.kind === 'digikey' ? 'Client ID de DigiKey' : 'usuario'} autocomplete="username" />
+            <span>{providerForm.kind === 'digikey' ? 'Usuario / Client ID' : providerForm.kind === 'farnell' ? 'Usuario / Tienda (storeInfo.id)' : 'Usuario (username)'}</span>
+            <input type="text" bind:value={providerForm.username} placeholder={providerForm.kind === 'digikey' ? 'Client ID de DigiKey' : providerForm.kind === 'farnell' ? 'es.farnell.com / uk.farnell.com / www.newark.com' : 'usuario'} autocomplete="username" />
           </label>
           <label class="field">
             <span>Email</span>
             <input type="text" bind:value={providerForm.email} placeholder="usuario@example.com" />
           </label>
           <label class="field">
-            <span>{providerForm.kind === 'digikey' ? 'Contraseña / Client Secret' : 'Contraseña'}</span>
-            <input type="password" bind:value={providerForm.password} placeholder={providerForm.id ? 'Dejar en blanco para conservar la actual' : (providerForm.kind === 'digikey' ? 'Client Secret' : 'Contraseña')} autocomplete="new-password" />
+            <span>{providerForm.kind === 'digikey' ? 'Contraseña / Client Secret' : providerForm.kind === 'farnell' ? 'Contraseña (respaldo de API Key)' : 'Contraseña'}</span>
+            <input type="password" bind:value={providerForm.password} placeholder={providerForm.id ? 'Dejar en blanco para conservar la actual' : (providerForm.kind === 'digikey' ? 'Client Secret' : providerForm.kind === 'farnell' ? 'Opcional si usas API Key' : 'Contraseña')} autocomplete="new-password" />
           </label>
           <label class="field">
-            <span>{providerForm.kind === 'digikey' ? 'API Key (respaldo de Client Secret)' : 'API Key'}</span>
-            <input type="password" bind:value={providerForm.api_key} placeholder={providerForm.id ? 'Dejar en blanco para conservar la actual' : 'API key'} autocomplete="off" />
+            <span>{providerForm.kind === 'digikey' ? 'API Key (respaldo de Client Secret)' : providerForm.kind === 'farnell' ? 'API Key (callInfo.apiKey)' : 'API Key'}</span>
+            <input type="password" bind:value={providerForm.api_key} placeholder={providerForm.id ? 'Dejar en blanco para conservar la actual' : providerForm.kind === 'farnell' ? 'API Key de Element14' : 'API key'} autocomplete="off" />
           </label>
         </div>
         {#if providerForm.kind === 'digikey'}
           <p class="hint">DigiKey Product Information V4 usa OAuth2 (<code>client_credentials</code>): guarda el <strong>Client ID</strong> en Usuario y el <strong>Client Secret</strong> en Contraseña (si Contraseña está vacía se usa API Key). URL por defecto: <code>https://api.digikey.com</code>.</p>
+        {/if}
+        {#if providerForm.kind === 'farnell'}
+          <p class="hint">Farnell / Element14 Product Search API <code>v1.5</code>: guarda la <strong>API Key</strong> en API Key (o en Contraseña como respaldo) y el <strong>storeInfo.id</strong> en Usuario (por defecto <code>es.farnell.com</code>; también <code>uk.farnell.com</code>, <code>www.newark.com</code>, etc.). URL base: <code>https://api.element14.com</code>. Devuelve precio, stock y datasheet; no entrega símbolos, huellas ni modelos 3D.</p>
         {/if}
         <div class="filters">
           <label><input type="checkbox" bind:checked={providerForm.enabled} /> Habilitado</label>

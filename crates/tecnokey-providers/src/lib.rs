@@ -824,6 +824,310 @@ fn normalize_lifecycle_public(raw: &str) -> LifecycleStatus {
     tecnokey_core::lifecycle::normalize_lifecycle(Some(raw), None)
 }
 
+fn farnell_base_url(provider: &ProviderConfig) -> String {
+    let raw = provider.url.trim();
+    let base = if raw.is_empty() {
+        "https://api.element14.com"
+    } else {
+        raw
+    };
+    let base = base.trim_end_matches('/');
+    if base.ends_with("/catalog/products") {
+        base.to_string()
+    } else {
+        format!("{base}/catalog/products")
+    }
+}
+
+fn farnell_api_key(provider: &ProviderConfig) -> String {
+    if !provider.api_key.trim().is_empty() {
+        provider.api_key.trim().to_string()
+    } else if !provider.password.is_empty() {
+        provider.password.clone()
+    } else {
+        String::new()
+    }
+}
+
+fn farnell_store(provider: &ProviderConfig) -> String {
+    let store = provider.username.trim();
+    if store.is_empty() {
+        "es.farnell.com".to_string()
+    } else {
+        store.to_string()
+    }
+}
+
+fn farnell_currency(store: &str) -> &'static str {
+    let store = store.to_lowercase();
+    if store.starts_with("uk.") || store.starts_with("cpc") {
+        "GBP"
+    } else if store.starts_with("canada.newark.com") {
+        "CAD"
+    } else if store.starts_with("mexico.newark.com") {
+        "MXN"
+    } else if store.starts_with("www.newark.com") {
+        "USD"
+    } else if store.starts_with("ch.") {
+        "CHF"
+    } else if store.starts_with("pl.") {
+        "PLN"
+    } else if store.starts_with("cz.") {
+        "CZK"
+    } else if store.starts_with("dk.") {
+        "DKK"
+    } else if store.starts_with("se.") {
+        "SEK"
+    } else if store.starts_with("no.") {
+        "NOK"
+    } else if store.starts_with("hu.") {
+        "HUF"
+    } else if store.starts_with("ro.") {
+        "RON"
+    } else if store.starts_with("bg.") {
+        "BGN"
+    } else if store.starts_with("tr.") {
+        "TRY"
+    } else if store.starts_with("il.") {
+        "ILS"
+    } else if store.starts_with("ru.") {
+        "RUB"
+    } else if store.starts_with("au.") {
+        "AUD"
+    } else if store.starts_with("nz.") {
+        "NZD"
+    } else if store.starts_with("sg.") {
+        "SGD"
+    } else if store.starts_with("hk.") {
+        "HKD"
+    } else if store.starts_with("my.") {
+        "MYR"
+    } else if store.starts_with("ph.") {
+        "PHP"
+    } else if store.starts_with("th.") {
+        "THB"
+    } else if store.starts_with("in.") {
+        "INR"
+    } else if store.starts_with("tw.") {
+        "TWD"
+    } else if store.starts_with("kr.") {
+        "KRW"
+    } else if store.starts_with("vn.") {
+        "VND"
+    } else if store.starts_with("cn.") {
+        "CNY"
+    } else {
+        "EUR"
+    }
+}
+
+fn farnell_unit_price(product: &serde_json::Map<String, Value>) -> Option<f64> {
+    let prices = product.get("prices")?.as_array()?;
+    let mut best: Option<(f64, f64)> = None;
+    for tier in prices {
+        let Some(obj) = tier.as_object() else {
+            continue;
+        };
+        let from = value_f64(obj, &["from"]).unwrap_or(1.0);
+        let Some(cost) = value_f64(obj, &["cost", "price", "unitPrice"]) else {
+            continue;
+        };
+        if cost <= 0.0 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some((best_from, best_cost)) => {
+                (from <= 1.0 && best_from > 1.0)
+                    || ((from <= 1.0) == (best_from <= 1.0)
+                        && (from < best_from || (from == best_from && cost < best_cost)))
+            }
+        };
+        if better {
+            best = Some((from, cost));
+        }
+    }
+    best.map(|(_, cost)| cost)
+}
+
+fn farnell_lifecycle(product: &serde_json::Map<String, Value>) -> (LifecycleStatus, String) {
+    let release = value_i64(product, &["releaseStatusCode"]);
+    let status_text = value_string(
+        product,
+        &["productStatus", "lifecycleStatus", "lifecycle", "status"],
+    );
+    let lifecycle = match release {
+        Some(7) => LifecycleStatus::Discontinued,
+        Some(6) => LifecycleStatus::Nrnd,
+        Some(1) | Some(2) | Some(4) => LifecycleStatus::Active,
+        _ => normalize_lifecycle_public(&status_text),
+    };
+    let raw = if !status_text.is_empty() {
+        status_text
+    } else if let Some(code) = release {
+        code.to_string()
+    } else {
+        String::new()
+    };
+    (lifecycle, raw)
+}
+
+fn farnell_datasheet_url(product: &serde_json::Map<String, Value>) -> String {
+    if let Some(Value::Array(items)) = product.get("datasheets") {
+        for item in items {
+            let Some(obj) = item.as_object() else {
+                continue;
+            };
+            let url = value_string(obj, &["url", "datasheetUrl", "link"]);
+            if !url.is_empty() {
+                return url;
+            }
+        }
+    }
+    value_string(product, &["datasheetUrl", "datasheetURL", "datasheet"])
+}
+
+fn search_farnell(
+    provider: &ProviderConfig,
+    query: &str,
+    shared_http: Option<&HttpClient>,
+    config: &Config,
+) -> Result<Vec<ProviderSearchResult>> {
+    let api_key = farnell_api_key(provider);
+    if api_key.is_empty() {
+        return Err(TecnoKeyError::Validation(
+            "Farnell necesita la API Key de Element14 (campo API Key o Contraseña).".to_string(),
+        ));
+    }
+    let store = farnell_store(provider);
+    let endpoint = farnell_base_url(provider);
+    let term = format!("any:{query}");
+    let query_string = url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs([
+            ("versionNumber", "1.5"),
+            ("term", term.as_str()),
+            ("storeInfo.id", store.as_str()),
+            ("resultsSettings.offset", "0"),
+            ("resultsSettings.numberOfResults", "15"),
+            ("resultsSettings.refinements.filters", ""),
+            ("resultsSettings.responseGroup", "large"),
+            ("callInfo.responseDataFormat", "JSON"),
+            ("callInfo.apiKey", api_key.as_str()),
+        ])
+        .finish();
+    let url = format!("{endpoint}?{query_string}");
+    let mut headers = HashMap::new();
+    headers.insert("Accept".to_string(), "application/json".to_string());
+    let owned_client;
+    let client = if let Some(http) = shared_http {
+        http
+    } else {
+        owned_client = HttpClient::new(
+            Duration::from_secs(config.request_timeout_seconds.max(1)),
+            config.max_download_mb.max(1) * 1024 * 1024,
+        );
+        &owned_client
+    };
+    let response = match client.request("GET", &url, headers, None, None) {
+        Ok(response) => response,
+        Err(TecnoKeyError::Network {
+            status: Some(401 | 403),
+            ..
+        }) => {
+            return Err(TecnoKeyError::provider(
+                "Farnell rechazó la API Key (HTTP 401/403). Revisa la API Key en Proveedores.",
+            ))
+        }
+        Err(error) => return Err(error),
+    };
+    let data = response.json()?;
+    if let Some(error) = data
+        .get("error")
+        .or_else(|| data.get("errorMessage"))
+        .or_else(|| data.get("fault"))
+    {
+        return Err(TecnoKeyError::provider(format!(
+            "Farnell devolvió un error: {}",
+            error.to_string().chars().take(300).collect::<String>()
+        )));
+    }
+    let products = data
+        .get("keywordSearchReturn")
+        .and_then(|value| value.get("products"))
+        .and_then(Value::as_array)
+        .or_else(|| data.get("products").and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
+    let currency = farnell_currency(&store);
+    let mut results = Vec::new();
+    for product in &products {
+        let Some(obj) = product.as_object() else {
+            continue;
+        };
+        let mpn = value_string(
+            obj,
+            &[
+                "translatedManufacturerPartNumber",
+                "manufacturerPartNumber",
+                "mpn",
+            ],
+        );
+        if mpn.is_empty() {
+            continue;
+        }
+        let manufacturer = value_string(obj, &["brandName", "vendorName", "manufacturer", "brand"]);
+        let overview_description = obj
+            .get("productOverview")
+            .and_then(Value::as_object)
+            .map(|overview| value_string(overview, &["description"]))
+            .unwrap_or_default();
+        let description = if !overview_description.is_empty() {
+            overview_description
+        } else {
+            value_string(obj, &["displayName", "description"])
+        };
+        let datasheet_url = farnell_datasheet_url(obj);
+        let product_url = value_string(obj, &["productURL", "productUrl", "url"]);
+        let sku = value_string(obj, &["sku", "productNumber"]);
+        let stock = value_i64(obj, &["inv", "quantityAvailable"]).or_else(|| {
+            obj.get("stock")
+                .and_then(Value::as_object)
+                .and_then(|stock| value_i64(stock, &["level", "inv"]))
+        });
+        let available = stock.map(|value| value > 0).unwrap_or(false);
+        let unit_price = farnell_unit_price(obj);
+        let price_text = unit_price
+            .map(|price| format!("{price} {currency}"))
+            .unwrap_or_default();
+        let (lifecycle, _lifecycle_raw) = farnell_lifecycle(obj);
+        let has_datasheet = !datasheet_url.is_empty() && provider.supports_datasheet;
+        results.push(ProviderSearchResult {
+            provider_id: provider.id,
+            provider_name: provider.name.clone(),
+            provider_kind: provider.kind.clone(),
+            mpn,
+            manufacturer,
+            description,
+            datasheet_url,
+            product_url: product_url.clone(),
+            sku,
+            price_text,
+            unit_price,
+            currency: currency.to_string(),
+            stock,
+            available,
+            lifecycle: lifecycle.as_str().to_string(),
+            lifecycle_label: status_label(lifecycle),
+            has_datasheet,
+            has_footprint: false,
+            has_3d_model: false,
+            has_pinout: false,
+            source_url: product_url,
+        });
+    }
+    Ok(results)
+}
+
 fn search_generic(
     provider: &ProviderConfig,
     query: &str,
@@ -969,6 +1273,7 @@ pub fn search_providers_with_http(
                 }
             }
             "digikey" => search_digikey(provider, &query, shared_http.as_deref(), &config),
+            "farnell" => search_farnell(provider, &query, shared_http.as_deref(), &config),
             _ => search_generic(provider, &query, shared_http.as_deref(), &config),
         };
         match results {
@@ -1404,5 +1709,114 @@ mod tests {
         assert!(response.results.is_empty());
         assert_eq!(response.provider_errors.len(), 1);
         assert!(response.provider_errors[0].contains("Client ID"));
+    }
+
+    #[test]
+    fn farnell_v15_search_maps_products_and_prices() {
+        let transport = MockTransport::new(vec![json_response(serde_json::json!({
+            "keywordSearchReturn": {
+                "numberOfResults": 1,
+                "products": [{
+                    "sku": "1360825",
+                    "displayName": "TEXAS INSTRUMENTS - NE555P - TIMER",
+                    "productStatus": "defaultStatus",
+                    "datasheets": [{
+                        "type": "T",
+                        "description": "Technical Data Sheet",
+                        "url": "https://example.test/ne555.pdf"
+                    }],
+                    "prices": [
+                        { "from": 10, "to": 90, "cost": 0.78 },
+                        { "from": 100, "to": 490, "cost": 0.62 }
+                    ],
+                    "inv": 518,
+                    "brandName": "Texas Instruments",
+                    "translatedManufacturerPartNumber": "NE555P",
+                    "productURL": "https://es.farnell.com/texas-instruments/ne555p/timer/dp/1360825",
+                    "releaseStatusCode": 4
+                }]
+            }
+        }))]);
+        let http = Arc::new(
+            HttpClient::new(Duration::from_secs(2), 1024 * 1024)
+                .with_transport(transport.clone())
+                .with_retries(0, Duration::ZERO),
+        );
+        let provider = ProviderConfig {
+            id: 11,
+            name: "Farnell".to_string(),
+            kind: "farnell".to_string(),
+            url: "https://api.element14.com".to_string(),
+            username: "es.farnell.com".to_string(),
+            api_key: "farnell-api-key".to_string(),
+            enabled: true,
+            supports_datasheet: true,
+            ..Default::default()
+        };
+        let request = ProviderSearchRequest {
+            query: "NE555P".to_string(),
+            provider_id: Some(11),
+            require_datasheet: true,
+            ..Default::default()
+        };
+        let response = search_providers_with_http(&[provider], &request, Some(http));
+        assert!(
+            response.provider_errors.is_empty(),
+            "{:?}",
+            response.provider_errors
+        );
+        assert_eq!(response.results.len(), 1);
+        let result = &response.results[0];
+        assert_eq!(result.provider_kind, "farnell");
+        assert_eq!(result.provider_name, "Farnell");
+        assert_eq!(result.mpn, "NE555P");
+        assert_eq!(result.manufacturer, "Texas Instruments");
+        assert_eq!(result.sku, "1360825");
+        assert_eq!(result.stock, Some(518));
+        assert!(result.available);
+        assert_eq!(result.unit_price, Some(0.78));
+        assert_eq!(result.currency, "EUR");
+        assert!(result.has_datasheet);
+        assert!(!result.has_footprint && !result.has_3d_model && !result.has_pinout);
+        assert_eq!(result.lifecycle_label, "Activo");
+        assert_eq!(
+            result.product_url,
+            "https://es.farnell.com/texas-instruments/ne555p/timer/dp/1360825"
+        );
+        let requests = transport.requests();
+        assert_eq!(requests.len(), 1);
+        let url = &requests[0].url;
+        assert!(url.starts_with("https://api.element14.com/catalog/products?"));
+        assert!(url.contains("versionNumber=1.5"));
+        assert!(url.contains("term=any%3ANE555P"));
+        assert!(url.contains("storeInfo.id=es.farnell.com"));
+        assert!(url.contains("resultsSettings.responseGroup=large"));
+        assert!(url.contains("callInfo.responseDataFormat=JSON"));
+        assert!(url.contains("callInfo.apiKey=farnell-api-key"));
+        assert_eq!(
+            requests[0].headers.get("Accept").map(String::as_str),
+            Some("application/json")
+        );
+    }
+
+    #[test]
+    fn farnell_without_api_key_reports_clear_error() {
+        let provider = ProviderConfig {
+            id: 11,
+            name: "Farnell".to_string(),
+            kind: "farnell".to_string(),
+            url: "https://api.example.test".to_string(),
+            username: "es.farnell.com".to_string(),
+            enabled: true,
+            ..Default::default()
+        };
+        let request = ProviderSearchRequest {
+            query: "NE555P".to_string(),
+            ..Default::default()
+        };
+        let response = search_providers_with_http(&[provider], &request, None);
+        assert!(response.results.is_empty());
+        assert_eq!(response.provider_errors.len(), 1);
+        assert!(response.provider_errors[0].contains("API Key"));
     }
 }

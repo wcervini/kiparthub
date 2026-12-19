@@ -4,8 +4,8 @@
 
 Aplicación de escritorio independiente, escrita en **Rust** con **Tauri 2**, **Svelte 5** y
 **TypeScript**, para buscar componentes electrónicos en múltiples proveedores (**Mouser**,
-**DigiKey**, **Farnell / Newark / element14** mediante proveedor genérico y **Component Search
-Engine / SamacSys**), revisar su estado comercial,
+**DigiKey**, **Farnell / Newark / element14 API v1.5** y **Component Search Engine / SamacSys**),
+revisar su estado comercial,
 descargar datasheets e importar recursos CAD (símbolos, huellas, modelos 3D) a proyectos **KiCad**
 sin instalar plugins en KiCad.
 
@@ -53,20 +53,27 @@ de bibliotecas mediante `${KIPRJMOD}`.
   carpeta nueva con `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `sym-lib-table`, `fp-lib-table`, la
   biblioteca local `tecnokey` (símbolos, huellas y modelos 3D), manifiesto y `AGENTS.md`, sin
   sobrescribir carpetas existentes.
+- **Farnell / Newark / element14 API v1.5**: proveedor nativo con la API oficial Product Search de
+  Element14 (`https://api.element14.com/catalog/products`, `versionNumber=1.5`, `term=any:…`,
+  `storeInfo.id`, `resultsSettings.responseGroup=large`, `callInfo.responseDataFormat=JSON` y
+  `callInfo.apiKey`). Mapea MPN, marca, descripción, SKU, datasheet, URL de producto, precio por
+  escala de cantidad, stock y estado comercial; la API key y la tienda se guardan cifradas en
+  SQLite y se redactan en URLs/errores.
 - **Gestor de proveedores**: formulario para añadir/editar proveedores (Mouser, CSE, DigiKey,
-  genérico, o un endpoint de Farnell/Newark/element14 configurado como genérico) con URL, username,
-  email, password y API key; se guardan en SQLite con contraseña/API
-  key cifradas (AES-256-GCM, clave maestra en el gestor de credenciales del sistema o archivo
-  0600). Cada proveedor declara capacidades: datasheet, huella, modelo 3D y pinout. DigiKey usa
-  OAuth2 (`client_credentials`): Client ID en `username` y Client Secret en `password` (o API key).
+  Farnell/Element14 o genérico) con URL, username, email, password y API key; se guardan en SQLite
+  con contraseña/API key cifradas (AES-256-GCM, clave maestra en el gestor de credenciales del
+  sistema o archivo 0600). Cada proveedor declara capacidades: datasheet, huella, modelo 3D y
+  pinout. DigiKey usa OAuth2 (`client_credentials`): Client ID en `username` y Client Secret en
+  `password` (o API key). Farnell usa la API key en `api_key` (o `password` como respaldo) y el
+  store ID en `username` (por defecto `es.farnell.com`).
 - **Buscador unificado**: combo de proveedor (incluido «Todos los proveedores»), filtros por
   recurso disponible (datasheet/huella/3D/pinout), listado indicando qué proveedor dispone del
   componente y actualización automática de la BOM si existe (precio, stock, SKU, estado,
   disponibilidad, URL y datasheet). En los resultados se pueden **seleccionar/deseleccionar
   proveedores completos o elementos individuales** e **importar los seleccionados al proyecto
-  abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/genérico (incluido
-  Farnell/Newark/element14 si se configura como genérico) importan metadatos y datasheet
-  disponible; si el mismo MPN está en varios proveedores se prioriza CSE.
+  abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/Farnell/genérico
+  importan metadatos y datasheet disponible; si el mismo MPN está en varios proveedores se prioriza
+  CSE.
 - **Generador/editor de BOM**: lee los componentes del esquemático KiCad (incluidas subhojas),
   agrupa referencias equivalentes, calcula cantidades, incorpora precio unitario/moneda/total,
   consulta Mouser para obtener precio por escala, stock, SKU, estado comercial, disponibilidad y
@@ -86,7 +93,7 @@ de bibliotecas mediante `${KIPRJMOD}`.
 │   ├── tecnokey-core/          # modelos, estado comercial, errores, config, HTTP, caché, SQLite
 │   ├── tecnokey-mouser/        # cliente Mouser v1/v2, rate limit, alternativas
 │   ├── tecnokey-cse/           # catálogo público CSE, descarga autenticada ZIP KiCad y fallback manual
-│   ├── tecnokey-providers/     # búsqueda unificada Mouser/CSE/genérico y filtros de recursos
+│   ├── tecnokey-providers/     # búsqueda unificada Mouser/CSE/DigiKey/Farnell/genérico y filtros
 │   ├── tecnokey-kicad/         # S-expressions, símbolos, huellas, tablas, proyecto, AGENTS.md, BOM
 │   ├── tecnokey-cad/           # ZIP seguro, datasheets, modelos 3D, importador, validación
 │   └── tecnokey-cli/           # paquete del binario `kiparthub` (clap)
@@ -111,10 +118,11 @@ Responsabilidades clave:
 - **`tecnokey-cad`**: importación todo-o-nada planificada en memoria, límites ZIP configurables
   (`ArchiveLimits`), datasheets, validación 3D, pines/pads, manifiesto y copias de seguridad.
 - **`tecnokey-providers`**: búsqueda unificada sobre proveedores configurados en SQLite; Mouser,
-  CSE, DigiKey Product Information V4 (OAuth2 `client_credentials` + `POST /products/v4/search/keyword`)
-  y proveedores genéricos por URL/JSON (placeholders `{query}`, `{api_key}`, `{username}`,
-  `{email}`; autenticación HTTP Basic y/o cabecera `X-API-Key`). Devuelve resultados normalizados
-  con proveedor, precio, stock, SKU, estado y disponibilidad de datasheet/huella/3D/pinout.
+  CSE, DigiKey Product Information V4 (OAuth2 `client_credentials` + `POST /products/v4/search/keyword`),
+  Farnell/Element14 Product Search API v1.5 y proveedores genéricos por URL/JSON (placeholders
+  `{query}`, `{api_key}`, `{username}`, `{email}`; autenticación HTTP Basic y/o cabecera
+  `X-API-Key`). Devuelve resultados normalizados con proveedor, precio, stock, SKU, estado y
+  disponibilidad de datasheet/huella/3D/pinout.
 - **`tecnokey-cse`**: usa el catálogo público de búsqueda y el endpoint autenticado de descarga
   del Library Loader oficial (credenciales solo en cabecera HTTP Basic, nunca en URLs); no hace
   scraping ni elude CAPTCHA/autenticación. Si la cuenta o el servicio no están disponibles, se
@@ -391,22 +399,32 @@ limitador de 30/min y caché con caducidad.
 La clave nunca se escribe en texto plano en el código fuente, Git, SQLite, caché, manifiestos, `AGENTS.md`,
 proyectos KiCad, mensajes de error ni URLs mostradas (se redactan como `apiKey=***`).
 
-## Farnell / Newark / element14
+## Farnell / Newark / element14 (API v1.5)
 
-Farnell (Newark en Norteamérica y element14 en Asia-Pacífico) es un distribuidor objetivo, pero
-KiparThub todavía **no incluye un adaptador nativo específico para Farnell**. Para consultarlo en
-el buscador unificado, crea un proveedor de tipo **Genérico (URL + JSON)** en **Proveedores**
-apuntando al endpoint JSON de búsqueda de productos disponible para tu cuenta de
-Farnell/Newark/element14, usando los placeholders `{query}`, `{api_key}`, `{username}` y `{email}`.
-El proveedor genérico realiza HTTP GET con autenticación HTTP Basic opcional y/o cabecera
-`X-API-Key`, y espera un array JSON o un objeto con `results`, `parts`, `items`, `data`,
-`components` o `products` con campos como `mpn`, `manufacturer`, `description`, `datasheet_url`,
-`product_url`, `sku`, `price`, `currency`, `stock`, `has_footprint`, `has_3d_model` y
-`has_pinout`.
+KiparThub incluye un proveedor nativo para la **Product Search API v1.5** oficial de
+Element14/Farnell/Newark (documentación en <https://partner.element14.com/docs>):
 
-Si la API de Farnell/Newark/element14 requiere POST, OAuth2 u otro esquema no cubierto por el
-proveedor genérico, usa la pestaña **Importar** para los datasheets/CAD disponibles; el adaptador
-nativo queda pendiente de verificar con la documentación oficial y credenciales.
+- **Configuración:** proveedor sembrado `Farnell` (migración SQLite 5). URL base
+  `https://api.element14.com` (endpoint `/catalog/products`), **API Key** en el campo API Key
+  (`callInfo.apiKey`; se admite `password` como respaldo) y **store ID** (`storeInfo.id`) en el
+  campo Usuario (por defecto `es.farnell.com`; por ejemplo `uk.farnell.com`, `de.farnell.com`,
+  `www.newark.com`, `au.element14.com`).
+- **Petición:** `GET /catalog/products` con `versionNumber=1.5`, `term=any:<consulta>`,
+  `storeInfo.id=<tienda>`, `resultsSettings.offset=0`, `resultsSettings.numberOfResults=15`,
+  `resultsSettings.refinements.filters=`, `resultsSettings.responseGroup=large`,
+  `callInfo.responseDataFormat=JSON` y `callInfo.apiKey=***` (redactada en errores y logs).
+- **Respuesta mapeada:** `keywordSearchReturn.products[]` con
+  `translatedManufacturerPartNumber`, `brandName`/`vendorName`, `displayName` /
+  `productOverview.description`, `sku`, `datasheets[].url`, `productURL`, `prices[]`
+  (`from`/`cost`, eligiendo la escala de menor cantidad), `inv` / `stock.level` y
+  `releaseStatusCode`/`productStatus`. La moneda se deduce de la tienda (`EUR` para Farnell
+  España, `GBP` para UK/CPC, etc.).
+- **Capacidades:** precios, stock, URL de producto, datasheet y estado comercial; la API no
+  entrega símbolos, huellas ni modelos 3D, por lo que los resultados importan metadatos y
+  datasheets disponibles.
+- **Verificación:** cubierta con pruebas HTTP simuladas (parámetros de petición, redacción de la
+  API key, mapeo de producto/precio y error claro sin API key). No se dispuso de una API key real
+  de Farnell en este entorno, por lo que no se ha ejecutado todavía una búsqueda real.
 
 ## Importación desde Component Search Engine
 
@@ -531,6 +549,9 @@ La batería Rust cubre, entre otros:
 
 - Mouser con HTTP simulado: endpoints, parseo, precios, stock, estado comercial, stock≠activo,
   errores de clave sin fuga, caché, reintentos, cancelación y alternativas.
+- Farnell/Element14 API v1.5 con HTTP simulado: parámetros (`versionNumber=1.5`, `term=any:…`,
+  `storeInfo.id`, `responseGroup=large`, JSON, API key), mapeo de producto/precio/stock/estado y
+  error claro sin API key.
 - Formatos KiCad: S-expressions, símbolos, huellas, tablas, pines/pads, `AGENTS.md`.
 - ZIP maliciosos (traversal, absolutas, symlinks, zip bombs, tamaños), `.pretty`, licencias
   restrictivas.
@@ -562,8 +583,9 @@ La batería Rust cubre, entre otros:
   usuario tenga permisos y acepte los términos de CSE. La importación manual del ZIP es el respaldo.
 - La API de búsqueda de Mouser no entrega símbolos, huellas ni modelos 3D; para CAD completo hay
   que adjuntar un ZIP KiCad autorizado.
-- Farnell/Newark/element14 no tiene adaptador nativo todavía; solo está documentada la vía del
-  proveedor genérico URL/JSON y no se ha probado contra la API oficial de Farnell en este entorno.
+- El proveedor nativo Farnell/Newark/element14 API v1.5 solo se ha probado con HTTP simulado en
+  este entorno (no se dispuso de una API key real); la API no entrega archivos CAD y la moneda se
+  deduce de la tienda seleccionada.
 - La conversión KiCad 5 de huellas sin `kicad-cli` reescribe solo la cabecera a `(footprint ...)`;
   KiCad 10 acepta la estructura legacy, pero se recomienda revisar/validar la huella en KiCad.
 - La vigilancia de Descargas es un sondeo periódico con dos lecturas estables; puede tardar unos

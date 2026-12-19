@@ -85,6 +85,14 @@ const MIGRATIONS: &[&str] = &[
         updated_at TEXT NOT NULL DEFAULT ''
     );
     "#,
+    // 5: proveedor Farnell / Element14 API v1.5.
+    r#"
+    INSERT OR IGNORE INTO providers
+        (name, kind, url, username, email, password, api_key, enabled,
+         supports_datasheet, supports_footprint, supports_3d, supports_pinout, created_at, updated_at)
+    VALUES
+        ('Farnell', 'farnell', 'https://api.element14.com', 'es.farnell.com', '', '', '', 1, 1, 0, 0, 0, datetime('now'), datetime('now'));
+    "#,
 ];
 
 /// Catálogo local SQLite con migraciones incrementales.
@@ -364,10 +372,11 @@ impl Catalog {
             "mouser" => "mouser",
             "cse" | "samacsys" => "cse",
             "digikey" | "digi-key" | "digi_key" => "digikey",
+            "farnell" | "element14" | "element-14" | "newark" => "farnell",
             "generic" | "generico" | "genérico" => "generic",
             other => {
                 return Err(TecnoKeyError::Validation(format!(
-                    "Tipo de proveedor no compatible: {other}. Usa mouser, cse, digikey o generic."
+                    "Tipo de proveedor no compatible: {other}. Usa mouser, cse, digikey, farnell o generic."
                 )))
             }
         };
@@ -652,8 +661,8 @@ mod tests {
     #[test]
     fn migrations_and_history_work() {
         let catalog = Catalog::open_in_memory().unwrap();
-        assert_eq!(catalog.schema_version().unwrap(), 4);
-        assert_eq!(catalog.list_providers().unwrap().len(), 3);
+        assert_eq!(catalog.schema_version().unwrap(), 5);
+        assert_eq!(catalog.list_providers().unwrap().len(), 4);
         let component = Component {
             provider: "mouser".into(),
             mpn: "NE555P".into(),
@@ -696,10 +705,11 @@ mod tests {
         {
             let catalog = Catalog::open(&path).unwrap();
             let seeded = catalog.list_providers().unwrap();
-            assert_eq!(seeded.len(), 3);
+            assert_eq!(seeded.len(), 4);
             assert!(seeded.iter().any(|p| p.kind == "mouser"));
             assert!(seeded.iter().any(|p| p.kind == "cse"));
             assert!(seeded.iter().any(|p| p.kind == "digikey"));
+            assert!(seeded.iter().any(|p| p.kind == "farnell"));
 
             let saved = catalog
                 .save_provider(&ProviderInput {
@@ -745,7 +755,7 @@ mod tests {
             assert_eq!(updated.password, "secreto-plain");
             assert_eq!(updated.api_key, "api-key-plain");
             assert!(!updated.supports_footprint);
-            assert_eq!(catalog.list_providers().unwrap().len(), 4);
+            assert_eq!(catalog.list_providers().unwrap().len(), 5);
         }
         // Los secretos deben estar cifrados en el archivo SQLite.
         let conn = Connection::open(&path).unwrap();
@@ -771,7 +781,7 @@ mod tests {
         assert_eq!(loaded.password, "secreto-plain");
         assert_eq!(loaded.api_key, "api-key-plain");
         assert!(catalog.delete_provider(loaded.id).unwrap());
-        assert_eq!(catalog.list_providers().unwrap().len(), 3);
+        assert_eq!(catalog.list_providers().unwrap().len(), 4);
     }
 
     #[test]

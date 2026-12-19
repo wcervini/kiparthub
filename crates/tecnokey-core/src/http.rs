@@ -21,10 +21,12 @@ pub fn redact_url(raw: &str) -> String {
         .query_pairs()
         .map(|(k, v)| {
             let lower = k.to_lowercase();
-            if matches!(
-                lower.as_str(),
-                "apikey" | "api_key" | "token" | "password" | "secret"
-            ) {
+            if lower.contains("apikey")
+                || lower.contains("api_key")
+                || lower.contains("token")
+                || lower.contains("password")
+                || lower.contains("secret")
+            {
                 (k.into_owned(), "***".to_string())
             } else {
                 (k.into_owned(), v.into_owned())
@@ -330,5 +332,10 @@ mod tests {
             redact_url("https://api.mouser.com/api/v1/search/partnumber?apiKey=supersecret");
         assert!(redacted.contains("apiKey=***"));
         assert!(!redacted.contains("supersecret"));
+        let farnell = redact_url(
+            "https://api.element14.com/catalog/products?versionNumber=1.5&callInfo.apiKey=farnellsecret",
+        );
+        assert!(farnell.contains("callInfo.apiKey=***"));
+        assert!(!farnell.contains("farnellsecret"));
     }
 }

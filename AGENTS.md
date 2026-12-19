@@ -32,10 +32,11 @@ SQLite. No depende de Python ni del antiguo plugin IPC/SWIG.
   importación de componentes faltantes del esquemático en `tecnokey-cse::bom_import` (omite los ya
   presentes en proyecto/manifiesto/bibliotecas).
 - `crates/tecnokey-providers`: búsqueda unificada sobre `ProviderConfig` de SQLite (Mouser, CSE,
-  DigiKey Product Information V4 con OAuth2 `client_credentials` y genérico por URL/JSON con
-  placeholders y Basic/X-API-Key), filtros por recurso y normalización de resultados por proveedor.
-  Los proveedores/secretos cifrados viven en `tecnokey-core::providers` y `Catalog` (migración 2 y
-  migración 3 que siembra DigiKey, AES-256-GCM con clave maestra en keyring o archivo 0600).
+  DigiKey Product Information V4 con OAuth2 `client_credentials`, Farnell/Element14 Product
+  Search API v1.5 y genérico por URL/JSON con placeholders y Basic/X-API-Key), filtros por recurso
+  y normalización de resultados por proveedor. Los proveedores/secretos cifrados viven en
+  `tecnokey-core::providers` y `Catalog` (migración 2, migración 3 que siembra DigiKey y
+  migración 5 que siembra Farnell; AES-256-GCM con clave maestra en keyring o archivo 0600).
 - `crates/tecnokey-cad`: lectura segura de ZIP (límites `ArchiveLimits`, sin extraer a disco),
   clasificación de recursos, datasheets, validación 3D y pines/pads, importador con plan en
   memoria, escrituras atómicas y copias `.tecnokey.bak`, validación de proyecto y vigilancia de

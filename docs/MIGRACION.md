@@ -64,7 +64,7 @@ las limitaciones no verificadas se indican explícitamente en `docs/VERIFICACION
 
 - `cargo fmt --all -- --check`: correcto.
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto.
-- `cargo test --workspace`: 94 pruebas propias pasan (23 cad, 19 core, 12 mouser, 10 cse, 5
+- `cargo test --workspace`: 96 pruebas propias pasan (23 cad, 19 core, 12 mouser, 10 cse, 7
   providers, 14 kicad, 9 integración CLI, 2 backend Tauri); ver `docs/VERIFICACION.md` para
   salida real.
 - Frontend: `npm run check` (svelte-check) 0 errores/0 avisos; `npm run build` correcto.

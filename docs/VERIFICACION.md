@@ -16,7 +16,7 @@ Resultado:
 
 - `cargo fmt --all -- --check`: correcto.
 - `cargo clippy --workspace --all-targets -- -D warnings`: correcto, sin avisos.
-- `cargo test --workspace`: **94 pruebas propias, 94 OK, 0 fallos, 0 omitidas**:
+- `cargo test --workspace`: **96 pruebas propias, 96 OK, 0 fallos, 0 omitidas**:
   - `tecnokey-cad`: 23 (archivo ZIP/seguridad, `.pretty`, licencias, datasheet, modelos 3D,
     importador completo, dry-run, idempotencia, pines/pads, proyecto movido, manifiesto corrupto,
     vigilancia de Descargas, conversión automática KiCad 5 con/sin `kicad-cli`).
@@ -25,9 +25,11 @@ Resultado:
     AES-GCM, respaldo de clave maestra en archivo 0600, persistencia y actualización de proveedores
     conservando secretos; credenciales globales Mouser/CSE cifradas en SQLite, sincronización con
     proveedores y migración desde `config.json`).
-  - `tecnokey-providers`: 5 (proveedor genérico: mapeo, Basic/API key, filtros de recursos;
+  - `tecnokey-providers`: 7 (proveedor genérico: mapeo, Basic/API key, filtros de recursos;
     proveedor deshabilitado/seleccionado; Mouser normalizado; DigiKey OAuth2 + búsqueda por
-    palabra clave con transporte simulado; DigiKey sin credenciales con error claro).
+    palabra clave con transporte simulado; DigiKey sin credenciales con error claro; Farnell API
+    v1.5 con HTTP simulado: parámetros, mapeo de producto/precio/stock/estado y error claro sin
+    API key).
   - `kiparthub-desktop` (backend Tauri): 2 (la biblioteca local refleja la presencia real de
     símbolo, huella, modelo 3D y datasheet en el proyecto; mapeo de resultado de proveedor a
     componente importable con precio, stock y ciclo de vida).
@@ -217,7 +219,8 @@ Resultados reales:
 ## 7.2 Proveedores y cierre de aplicación
 
 - Migración SQLite 2 crea `providers` y siembra Mouser/CSE por defecto; la migración 3 añade
-  DigiKey por defecto (capacidad inicial solo datasheet). Los secretos se cifran con AES-256-GCM
+  DigiKey por defecto (capacidad inicial solo datasheet) y la migración 5 añade Farnell
+  (`api.element14.com`, tienda `es.farnell.com`). Los secretos se cifran con AES-256-GCM
   (clave maestra en keyring y respaldo en `~/.config/tecnokey/providers.key` 0600) y se comprueba
   que en el archivo SQLite no aparece el texto plano.
 - La búsqueda unificada se probó con Mouser simulado, proveedor genérico simulado (cabecera Basic,
@@ -280,6 +283,21 @@ Resultados reales:
   componente), `clippy` limpio, `svelte-check` 0 errores y binario release compilado con
   `tauri build --no-bundle`. La descarga real de CSE sigue pendiente de validar con la cuenta del
   usuario; las pruebas usan transporte simulado.
+
+## 7.7 Proveedor Farnell / Element14 API v1.5
+
+- Proveedor nativo `farnell` sembrado en SQLite (migración 5) con URL base
+  `https://api.element14.com`, tienda por defecto `es.farnell.com`, API Key cifrada en
+  `providers.api_key` (respaldo en `password`) y `storeInfo.id` en `username`.
+- Petición verificada con HTTP simulado: `versionNumber=1.5`, `term=any:<consulta>`,
+  `storeInfo.id`, `resultsSettings.responseGroup=large`, `callInfo.responseDataFormat=JSON` y
+  `callInfo.apiKey`; la redacción de `callInfo.apiKey` en URLs/errores está cubierta en
+  `tecnokey-core`.
+- Mapeo verificado con respuesta JSON de ejemplo: MPN, marca, descripción, SKU, datasheet,
+  `productURL`, precio por escala (`from`/`cost`), stock (`inv`), estado (`releaseStatusCode`) y
+  moneda deducida de la tienda. Sin API key devuelve error claro.
+- **No se ejecutó una búsqueda real contra la API de Farnell** porque no se dispuso de una API key
+  en el entorno; la API no entrega CAD (solo metadatos/datasheet).
 
 ## 8. Limitaciones honestas de esta verificación
 

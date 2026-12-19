@@ -1,6 +1,6 @@
 # Proveedores e interfaces oficiales
 
-Fecha de verificación: **2026-12-18**.
+Fecha de verificación: **2026-12-19**.
 
 ## KiCad
 
@@ -50,6 +50,32 @@ Fecha de verificación: **2026-12-18**.
   de metadatos de `LM358` creó tablas, manifiesto y `AGENTS.md`. La descarga del datasheet de
   Mouser devolvió un cuerpo no PDF, que KiparThub rechazó por firma inválida conservando la URL
   original para reintentar.
+
+## Farnell / Newark / element14 (Product Search API v1.5)
+
+- **Documentación revisada:** portal oficial `https://partner.element14.com/docs` (Product Search
+  API REST, grupos de respuesta y parámetros). Fecha: **2026-12-19**.
+- **Endpoint:** `GET https://api.element14.com/catalog/products` con
+  `versionNumber=1.5`, `term=any:<consulta>`, `storeInfo.id=<tienda>`,
+  `resultsSettings.offset=0`, `resultsSettings.numberOfResults=15`,
+  `resultsSettings.refinements.filters=`, `resultsSettings.responseGroup=large`,
+  `callInfo.responseDataFormat=JSON` y `callInfo.apiKey=<API key>`.
+- **Configuración en TecnoKey:** proveedor `farnell` (migración SQLite 5 siembra `Farnell` con URL
+  base `https://api.element14.com` y tienda por defecto `es.farnell.com`). Guardar la **API Key**
+  en `api_key` (`callInfo.apiKey`; se admite `password` como respaldo) y el **storeInfo.id** en
+  `username` (`es.farnell.com`, `uk.farnell.com`, `de.farnell.com`, `www.newark.com`,
+  `au.element14.com`, etc.). La API key se redacta como `callInfo.apiKey=***` en URLs/errores.
+- **Campos parseados de `keywordSearchReturn.products[]`:** `translatedManufacturerPartNumber`,
+  `brandName`/`vendorName`, `displayName` o `productOverview.description`, `sku`,
+  `datasheets[].url`, `productURL`, `prices[]` (`from`/`cost`, eligiendo la escala de menor
+  cantidad), `inv` o `stock.level`, y `releaseStatusCode`/`productStatus` para el estado comercial.
+  La moneda se deduce de la tienda (`EUR` por defecto/Farnell España, `GBP` para UK/CPC, etc.).
+- **Límite:** la API proporciona metadatos, precios, stock y datasheet; no entrega símbolos,
+  huellas ni modelos 3D. Los resultados importan metadatos y datasheet disponible.
+- **Verificación:** pruebas unitarias con HTTP simulado (parámetros v1.5, redacción de API key,
+  mapeo de producto/precio/stock/estado y error claro sin credenciales). **No se ejecutó una
+  búsqueda real contra Farnell** en esta sesión porque no se dispuso de una API key; el usuario
+  debe guardarla en Proveedores y probar la búsqueda real.
 
 ## DigiKey (Product Information V4)
 
