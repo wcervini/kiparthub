@@ -5,12 +5,16 @@ import type {
   BundleSummary,
   Component,
   ConfigStatus,
+  DatasheetImportResult,
   DownloadCandidate,
+  ImportDatasheetOnlyRequest,
+  ImportRequest,
   ImportRecord,
   ImportReport,
   ProjectInfo,
   ProjectSummary,
   SearchOutcome,
+  SearchRequest,
   ValidationReport,
   Alternative,
   CadPreview,
@@ -28,6 +32,7 @@ import type {
   ProviderInput,
   ProviderSearchRequest,
   ProviderSearchResponse,
+  ProviderSearchResult,
   ProviderImportRequest,
   ProviderImportSummary,
 } from './types';
@@ -57,6 +62,8 @@ export const api = {
   providerDelete: (id: number) => invokeSafe<{ ok: boolean }>('provider_delete', { id }),
   providersSearch: (request: ProviderSearchRequest) =>
     invokeSafe<ProviderSearchResponse>('providers_search', { request }),
+  farnellSearch: (query: string) =>
+    invokeSafe<ProviderSearchResult[]>('farnell_search', { query }),
   providersImport: (request: ProviderImportRequest) =>
     invokeSafe<ProviderImportSummary>('providers_import', { request }),
   quitApp: () => invokeSafe<void>('quit_app'),
@@ -68,14 +75,16 @@ export const api = {
   openProject: (path: string) => invokeSafe<ProjectInfo>('open_project', { path }),
   createBlankProject: (parent: string, name: string) =>
     invokeSafe<ProjectInfo>('create_blank_project', { parent, name }),
-  searchComponents: (request: Record<string, unknown>) =>
+  searchComponents: (request: SearchRequest) =>
     invokeSafe<SearchOutcome>('search_components', { request }),
   cancelSearch: (requestId: string) =>
     invokeSafe<boolean>('cancel_search', { requestId }),
   findAlternatives: (component: Component, limit = 5, requestId?: string) =>
     invokeSafe<Alternative[]>('find_alternatives', { component, limit, requestId }),
-  importComponent: (request: Record<string, unknown>) =>
+  importComponent: (request: ImportRequest) =>
     invokeSafe<ImportReport>('import_component', { request }),
+  importDatasheetOnly: (request: ImportDatasheetOnlyRequest) =>
+    invokeSafe<DatasheetImportResult>('import_datasheet_only', { request }),
   inspectCad: (paths: string[]) => invokeSafe<BundleSummary>('inspect_cad', { paths }),
   previewCad: (paths: string[]) => invokeSafe<CadPreview>('preview_cad', { paths }),
   validateProject: (project: string) =>

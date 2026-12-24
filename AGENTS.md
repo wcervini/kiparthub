@@ -112,7 +112,7 @@ cd desktop && ./frontend/node_modules/.bin/tauri build --bundles deb  # solo baj
   `desktop/frontend/dist` en `target/release/kiparthub-desktop` con `custom-protocol`; para
   desarrollo con servidor Vite se usa `tauri dev` (`devUrl` en
   `desktop/src-tauri/tauri.conf.json`).
-- La versión `2.0.0` aparece en `Cargo.toml` (workspace), `desktop/src-tauri/tauri.conf.json` y
+- La versión `2.1.0` aparece en `Cargo.toml` (workspace), `desktop/src-tauri/tauri.conf.json` y
   `desktop/frontend/package.json`; mantenerlas sincronizadas.
 - Las pruebas no deben hacer peticiones reales a Mouser ni usar configuración/caché del usuario:
   usar transporte simulado (`HttpTransport`) y aislar con `KIPARTHUB_CONFIG_DIR`,

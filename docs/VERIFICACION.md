@@ -260,15 +260,14 @@ Resultados reales:
 
 ## 7.5 Sincronización de la biblioteca local con el proyecto abierto
 
-- `project_components` usa el manifiesto del proyecto abierto como fuente de verdad, lo enriquece
-  con el catálogo y verifica los archivos reales: bloque en `KiparThub.kicad_sym`, `.kicad_mod` en
-  `KiparThub.pretty`, modelo en `libraries/3dmodels` y datasheet local. Un componente importado
-  solo con metadatos de Mouser (sin CAD) se muestra con distintivos atenuados y el aviso «Solo
-  metadatos».
+- `project_components` conserva las entradas del manifiesto, las enriquece con el catálogo y
+  comprueba archivos reales. También recorre todas las bibliotecas locales `*.kicad_sym` y
+  `*.pretty/*.kicad_mod`, y detecta modelos STEP/STP/WRL por MPN aunque falte la ruta en el
+  manifiesto. Los componentes que solo aportan metadatos siguen mostrando sus distintivos atenuados.
 - La pestaña Biblioteca refresca al entrar y con **Actualizar** tanto los componentes como
   `project_info` y la validación visible; al abrir otro proyecto se limpia la lista anterior.
-- El proyecto de ejemplo indicado por el usuario (`Custom_Keyb`) tenía un componente Mouser sin
-  archivos CAD y la biblioteca vacía: la vista ahora refleja exactamente ese estado.
+- En `Custom_Keyb` el manifiesto contiene tres entradas; la vista suma recursos de las bibliotecas
+  `Custom_Keyb`, `TecnoKey` y `KiparThub` aunque algunos no estén declarados en el manifiesto.
 
 ## 7.6 Importación desde la búsqueda multi-proveedor
 
@@ -297,6 +296,11 @@ Resultados reales:
 - Mapeo verificado con respuesta JSON de ejemplo: MPN, marca, descripción, SKU, datasheet,
   `productURL`, precio por escala (`from`/`cost`), stock (`inv`), estado (`releaseStatusCode`) y
   moneda deducida de la tienda. Sin API key devuelve error claro.
+- **Panel de escritorio Farnell:** pestaña dedicada con buscador (`farnell_search` usa el proveedor
+  Farnell habilitado de SQLite), listado de resultados, ficha de detalle e importación al proyecto
+  abierto mediante `providers_import` (metadatos + datasheet, con confirmación opcional de estados
+  desaconsejados). Validado con `svelte-check` y compilación del frontend/backend; el clic en la UI
+  no se automatizó.
 - **No se ejecutó una búsqueda real contra la API de Farnell** porque no se dispuso de una API key
   en el entorno; la API no entrega CAD (solo metadatos/datasheet).
 
@@ -337,3 +341,14 @@ Resultados reales:
   KiCad 10 la acepta (comprobado con exportación SVG), pero no moderniza todos los tokens legacy.
 - Las comprobaciones 3D son heurísticas (STEP/VRML, escala, rotación, offset, dimensiones
   aproximadas); la orientación final debe revisarse en KiCad.
+
+## 9. Versión 2.1.0 (2026-12-24)
+
+- Búsqueda unificada con contratos tipados Svelte↔Tauri y selección de recursos a importar:
+  datasheet, símbolo, huella y modelo 3D. CSE descarga su ZIP oficial y solo KiparThub copia los
+  tipos seleccionados; los recursos desmarcados de componentes existentes se conservan.
+- Biblioteca local ampliada para descubrir recursos en todas las bibliotecas del proyecto, incluidos
+  archivos no presentes en el manifiesto, y reconocer modelos por MPN.
+- Verificado en Linux: `cargo fmt --all -- --check`, `cargo check -p kiparthub-desktop`,
+  `npm run check` (cero errores/avisos), `npm run build`, `git diff --check` y
+  `tauri build --no-bundle`. No se ejecutó `cargo test` en esta actualización.

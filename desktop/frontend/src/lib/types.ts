@@ -74,6 +74,60 @@ export interface SearchOutcome {
   from_cache: boolean;
 }
 
+/** Petición serializada que cruza el comando Tauri `search_components`. */
+export interface SearchRequest {
+  query: string;
+  manufacturer: string;
+  mode: string;
+  limit: number;
+  activeOnly: boolean;
+  includeObsolete: boolean;
+  requiredResources: string[];
+  requireStock: boolean;
+  sortBy: string;
+  requestId: string;
+}
+
+/** Petición serializada que cruza el comando Tauri `import_component`. */
+export interface ImportResourceSelection {
+  datasheet: boolean;
+  symbol: boolean;
+  footprint: boolean;
+  model3d: boolean;
+}
+
+export interface ImportRequest {
+  project: string;
+  paths: string[];
+  mpn: string;
+  manufacturer: string;
+  description: string;
+  datasheetUrl: string;
+  component: Component | null;
+  allowUnadvised: boolean;
+  allowRestrictedLicense: boolean;
+  resources: ImportResourceSelection;
+  dryRun: boolean;
+}
+
+/** Petición para importar solo el datasheet mediante Tauri. */
+export interface ImportDatasheetOnlyRequest {
+  project: string;
+  url: string;
+  manufacturer: string;
+  mpn: string;
+}
+
+/** Respuesta serializada por el contrato de descarga de datasheet. */
+export interface DatasheetImportResult {
+  ok: boolean;
+  relative_path: string;
+  property_path: string;
+  filename: string;
+  error: string;
+  reused: boolean;
+}
+
 export interface ImportReport {
   component_key: string;
   mpn: string;
@@ -410,6 +464,7 @@ export interface ProviderImportRequest {
   items: ProviderSearchResult[];
   allowUnadvised: boolean;
   allowRestrictedLicense: boolean;
+  resources: ImportResourceSelection;
 }
 
 export interface ProviderImportItemResult {
