@@ -45,6 +45,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::State;
 
+mod library_resources;
+
 #[derive(Default)]
 struct AppState {
     cancels: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
@@ -1463,6 +1465,22 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
                     &footprint_names,
                     &model_names,
                 );
+                component
+                    .extra
+                    .insert("managed_by_manifest".into(), Value::Bool(true));
+                for (field, key_name) in [
+                    ("_usage_symbol_name", "symbol_ref"),
+                    ("_usage_footprint_name", "footprint_ref"),
+                ] {
+                    let name = entry
+                        .get(key_name)
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .rsplit(':')
+                        .next()
+                        .unwrap_or("");
+                    component.extra.insert(field.into(), json!(name));
+                }
                 out.push(component);
             }
         }
@@ -1524,8 +1542,69 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
         );
         out.push(component);
     }
+    match library_resources::scan_project_design(&root) {
+        Ok(index) => {
+            for component in &mut out {
+                let mut usage_component = component.clone();
+                if let Some(name) = component
+                    .extra
+                    .get("_usage_symbol_name")
+                    .and_then(Value::as_str)
+                {
+                    if !name.is_empty() {
+                        usage_component.symbol_name = name.to_string();
+                    }
+                }
+                if let Some(name) = component
+                    .extra
+                    .get("_usage_footprint_name")
+                    .and_then(Value::as_str)
+                {
+                    if !name.is_empty() {
+                        usage_component.footprint_name = name.to_string();
+                    }
+                }
+                let usage = library_resources::component_usage(&index, &usage_component);
+                component.extra.remove("_usage_symbol_name");
+                component.extra.remove("_usage_footprint_name");
+                component
+                    .extra
+                    .insert("used_in_schematic".into(), json!(usage.schematic));
+                component
+                    .extra
+                    .insert("used_in_pcb".into(), json!(usage.pcb));
+                component
+                    .extra
+                    .insert("usage_check_error".into(), Value::Null);
+            }
+        }
+        Err(error) => {
+            for component in &mut out {
+                component.extra.remove("_usage_symbol_name");
+                component.extra.remove("_usage_footprint_name");
+                component
+                    .extra
+                    .insert("used_in_schematic".into(), Value::Bool(false));
+                component
+                    .extra
+                    .insert("used_in_pcb".into(), Value::Bool(false));
+                component
+                    .extra
+                    .insert("usage_check_error".into(), Value::String(error.clone()));
+            }
+        }
+    }
     out.sort_by_key(|a| a.mpn.to_lowercase());
     Ok(out)
+}
+
+#[tauri::command]
+fn delete_library_resources(
+    project: String,
+    mpn: String,
+    resources: Vec<String>,
+) -> Result<library_resources::DeleteReport, String> {
+    library_resources::delete_resources(Path::new(&project), &mpn, &resources)
 }
 
 #[tauri::command]
@@ -1640,6 +1719,7 @@ pub fn run() {
             providers_import,
             quit_app,
             project_components,
+            delete_library_resources,
             history,
             scan_downloads,
             reset_downloads,

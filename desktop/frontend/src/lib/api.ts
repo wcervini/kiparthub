@@ -109,6 +109,13 @@ export const api = {
   bomLoad: (path: string) => invokeSafe<BomLoadResult>('bom_load', { path }),
   projectComponents: (project: string) =>
     invokeSafe<Component[]>('project_components', { project }),
+  deleteLibraryResources: (project: string, mpn: string, resources: string[]) =>
+    invokeSafe<{
+      mpn: string;
+      removed_resources: string[];
+      component_removed: boolean;
+      preserved_shared_resources: string[];
+    }>('delete_library_resources', { project, mpn, resources }),
   history: (limit = 30) => invokeSafe<ImportRecord[]>('history', { limit }),
   scanDownloads: (directory?: string) =>
     invokeSafe<DownloadCandidate[]>('scan_downloads', { directory: directory || null }),

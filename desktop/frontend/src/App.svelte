@@ -96,6 +96,8 @@
   }
 
   let library = $state<Component[]>([]);
+  let librarySelections = $state<Record<string, string[]>>({});
+  let deletingLibraryMpn = $state('');
   let validation = $state<ValidationReport | null>(null);
   let validate3dFootprint = $state('');
   let validate3dModel = $state('');
@@ -466,6 +468,54 @@
         notify('error', errorText(error));
       }
     }
+  }
+
+  function setLibraryResource(mpn: string, resource: string, checked: boolean) {
+    const current = librarySelections[mpn] ?? [];
+    const next = checked
+      ? [...new Set([...current.filter((value) => value !== 'all'), resource])]
+      : current.filter((value) => value !== resource);
+    librarySelections = { ...librarySelections, [mpn]: next };
+  }
+
+  async function deleteLibrarySelection(component: Component) {
+    const resources = librarySelections[component.mpn] ?? [];
+    if (!project || resources.length === 0 || deletingLibraryMpn) return;
+    const all = resources.includes('all');
+    const prompt = all
+      ? `¿Eliminar todos los recursos locales y quitar «${component.mpn}» de la biblioteca del proyecto?`
+      : `¿Eliminar ${resources.join(', ')} de «${component.mpn}»?`;
+    if (!window.confirm(prompt)) return;
+    deletingLibraryMpn = component.mpn;
+    try {
+      const report = await api.deleteLibraryResources(project.path, component.mpn, resources);
+      librarySelections = { ...librarySelections, [component.mpn]: [] };
+      await refreshLibrary();
+      const shared = report.preserved_shared_resources.length
+        ? ` Se conservaron: ${report.preserved_shared_resources.join(', ')}.`
+        : '';
+      notify('ok', `Eliminación completada para ${component.mpn}.${shared}`);
+    } catch (error) {
+      notify('error', errorText(error));
+    } finally {
+      deletingLibraryMpn = '';
+    }
+  }
+
+  function libraryUseReason(component: Component): string {
+    const error = component.extra?.usage_check_error;
+    if (typeof error === 'string' && error) return `No se pudo verificar el uso: ${error}`;
+    const places: string[] = [];
+    if (component.extra?.used_in_schematic === true) places.push('esquemático');
+    if (component.extra?.used_in_pcb === true) places.push('PCB');
+    return places.length ? `En uso en ${places.join(' y ')}; eliminación deshabilitada.` : '';
+  }
+
+  function libraryDeletionBlocked(component: Component): boolean {
+    return component.extra?.managed_by_manifest !== true
+      || typeof component.extra?.usage_check_error === 'string'
+      || component.extra?.used_in_schematic === true
+      || component.extra?.used_in_pcb === true;
   }
 
   function applyOpenedProject(info: ProjectInfo) {
@@ -2972,6 +3022,8 @@
           {:else}
             <div class="library-grid">
               {#each library as component (component.mpn)}
+                {@const deleteBlocked = libraryDeletionBlocked(component)}
+                {@const selectedResources = librarySelections[component.mpn] ?? []}
                 <article class="library-item">
                   <div class="card-head">
                     <strong>{component.mpn}</strong>
@@ -2988,6 +3040,52 @@
                       class:ok={component.datasheet_url !== '' || component.extra?.has_local_datasheet === true}
                       class:muted={component.datasheet_url === '' && component.extra?.has_local_datasheet !== true}
                     >Datasheet</span>
+                  </div>
+                  <div class="library-delete-options" aria-label={`Recursos para eliminar de ${component.mpn}`}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selectedResources.includes('all')}
+                        disabled={deleteBlocked || deletingLibraryMpn !== ''}
+                        onchange={(event) => {
+                          librarySelections = {
+                            ...librarySelections,
+                            [component.mpn]: event.currentTarget.checked ? ['all'] : [],
+                          };
+                        }}
+                      />
+                      Todo (incluye quitar componente)
+                    </label>
+                    {#each [
+                      { key: 'symbol', label: 'Símbolo', present: component.has_symbol },
+                      { key: 'footprint', label: 'Huella', present: component.has_footprint },
+                      { key: 'model3d', label: '3D', present: component.has_3d_model },
+                      { key: 'datasheet', label: 'Datasheet', present: component.extra?.has_local_datasheet === true },
+                    ] as resource}
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selectedResources.includes(resource.key)}
+                          disabled={deleteBlocked || !resource.present || selectedResources.includes('all') || deletingLibraryMpn !== ''}
+                          onchange={(event) => setLibraryResource(component.mpn, resource.key, event.currentTarget.checked)}
+                        />
+                        {resource.label}
+                      </label>
+                    {/each}
+                  </div>
+                  {#if libraryUseReason(component)}
+                    <p class="hint" role="status">{libraryUseReason(component)}</p>
+                  {:else if component.extra?.managed_by_manifest !== true}
+                    <p class="hint">Este recurso local no tiene una entrada propia en el manifiesto y no se puede eliminar desde aquí.</p>
+                  {/if}
+                  <div class="actions">
+                    <button
+                      class="danger"
+                      disabled={deleteBlocked || selectedResources.length === 0 || deletingLibraryMpn !== ''}
+                      onclick={() => deleteLibrarySelection(component)}
+                    >
+                      {deletingLibraryMpn === component.mpn ? 'Eliminando…' : 'Eliminar selección'}
+                    </button>
                   </div>
                   {#if !component.has_symbol && !component.has_footprint && !component.has_3d_model}
                     <p class="hint">Solo metadatos: no hay símbolo, huella ni modelo 3D en la biblioteca local del proyecto.</p>
