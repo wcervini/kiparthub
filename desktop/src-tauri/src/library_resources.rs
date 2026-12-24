@@ -183,7 +183,11 @@ fn contains_instance(
                 .get(1)
                 .and_then(SExpr::as_atom)
                 .is_some_and(|value| matches_name(value, names));
-        if id_match || direct_match || contains_mpn_property(tree, mpn_names) {
+        let is_placed_instance = id_head
+            .map(|field| list_child_value(items, field).is_some())
+            .unwrap_or(direct_match);
+        let mpn_match = is_placed_instance && contains_mpn_property(tree, mpn_names);
+        if id_match || direct_match || mpn_match {
             return true;
         }
     }
