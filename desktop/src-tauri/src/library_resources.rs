@@ -248,6 +248,7 @@ pub fn delete_resources(
     }
 
     let root = resolve_project_root(project).map_err(|error| error.to_string())?;
+    let design = scan_project_design(&root)?;
     let manifest_path = if root.join(MANIFEST_REL).is_file() {
         root.join(MANIFEST_REL)
     } else {
@@ -301,6 +302,21 @@ pub fn delete_resources(
     }
     if component.footprint_name.is_empty() {
         component.footprint_name = requested_footprint.to_string();
+    }
+    let usage = component_usage(&design, &component);
+    if usage.schematic || usage.pcb {
+        let mut places = Vec::new();
+        if usage.schematic {
+            places.push("esquemático");
+        }
+        if usage.pcb {
+            places.push("PCB");
+        }
+        return Err(format!(
+            "No se puede borrar {}: está en uso en {}.",
+            requested_mpn,
+            places.join(" y ")
+        ));
     }
     let symbol_name = entry
         .get("symbol_ref")
