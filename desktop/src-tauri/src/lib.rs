@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use kiparthub_cad::archive::{read_import_paths, ArchiveLimits, BundleSummary};
 use kiparthub_cad::datasheet::DatasheetResult;
-use kiparthub_cad::downloads::{DownloadCandidate, DownloadWatcher};
+use kiparthub_cad::downloads::{project_cse_download_dir, DownloadCandidate, DownloadWatcher};
 use kiparthub_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
 use kiparthub_cad::validate::{
     validate_3d as validate_3d_files, validate_project as validate_project_files,
@@ -44,6 +44,8 @@ use kiparthub_providers::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::State;
+
+mod library_resources;
 
 #[derive(Default)]
 struct AppState {
@@ -227,15 +229,16 @@ async fn cse_search(query: String) -> Result<Vec<CsePart>, String> {
 }
 
 #[tauri::command]
-async fn cse_download(part: CsePart) -> Result<Value, String> {
+async fn cse_download(part: CsePart, project: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let project_root = resolve_project_root(Path::new(&project)).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let (email, password) = config
             .require_cse_credentials()
             .map_err(|e| e.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
         let provider = CseProvider::new();
-        let destination = data_dir().join("cse-downloads");
+        let destination = project_cse_download_dir(&project_root).map_err(|e| e.to_string())?;
         let result = provider
             .download_to_file(
                 &part.part_id,
@@ -886,7 +889,7 @@ async fn providers_import(request: ProviderImportRequest) -> Result<ProviderImpo
         let importer = ProjectImporter::new(&root).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
-        let cse_destination = data_dir().join("cse-downloads");
+        let cse_destination = project_cse_download_dir(&root).map_err(|error| error.to_string())?;
         let cse_provider = CseProvider::new();
         let cse_credentials: Result<(String, String), String> = config
             .require_cse_credentials()
@@ -1116,7 +1119,7 @@ async fn bom_import_components(project: String, rows: Vec<BomRow>) -> Result<Val
         let root = resolve_project_root(Path::new(&project)).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let provider = CseProvider::new();
-        let destination = data_dir().join("cse-downloads");
+        let destination = project_cse_download_dir(&root).map_err(|error| error.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
         let summary = import_missing_bom_components(
             &provider,
@@ -1462,6 +1465,32 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
                     &footprint_names,
                     &model_names,
                 );
+                component
+                    .extra
+                    .insert("managed_by_manifest".into(), Value::Bool(true));
+                component.extra.insert(
+                    "deletable_local_resources".into(),
+                    json!(
+                        component.has_symbol
+                            || component.has_footprint
+                            || component.has_3d_model
+                            || component.extra.get("has_local_datasheet")
+                                == Some(&Value::Bool(true))
+                    ),
+                );
+                for (field, key_name) in [
+                    ("_usage_symbol_name", "symbol_ref"),
+                    ("_usage_footprint_name", "footprint_ref"),
+                ] {
+                    let name = entry
+                        .get(key_name)
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .rsplit(':')
+                        .next()
+                        .unwrap_or("");
+                    component.extra.insert(field.into(), json!(name));
+                }
                 out.push(component);
             }
         }
@@ -1492,6 +1521,10 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
             component.has_footprint = !footprint_name.is_empty();
             component.footprint_name = footprint_name;
             component.has_3d_model = model_names.contains_key(&normalize_mpn_key(&component.mpn));
+            component.extra.insert(
+                "deletable_local_resources".into(),
+                json!(component.has_symbol || component.has_footprint || component.has_3d_model),
+            );
             out.push(component);
         }
     }
@@ -1521,10 +1554,85 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
             &footprint_names,
             &model_names,
         );
+        component.extra.insert(
+            "deletable_local_resources".into(),
+            json!(component.has_symbol || component.has_footprint || component.has_3d_model),
+        );
         out.push(component);
+    }
+    match library_resources::scan_project_design(&root) {
+        Ok(index) => {
+            for component in &mut out {
+                let mut usage_component = component.clone();
+                if let Some(name) = component
+                    .extra
+                    .get("_usage_symbol_name")
+                    .and_then(Value::as_str)
+                {
+                    if !name.is_empty() {
+                        usage_component.symbol_name = name.to_string();
+                    }
+                }
+                if let Some(name) = component
+                    .extra
+                    .get("_usage_footprint_name")
+                    .and_then(Value::as_str)
+                {
+                    if !name.is_empty() {
+                        usage_component.footprint_name = name.to_string();
+                    }
+                }
+                let usage = library_resources::component_usage(&index, &usage_component);
+                component.extra.remove("_usage_symbol_name");
+                component.extra.remove("_usage_footprint_name");
+                component
+                    .extra
+                    .insert("used_in_schematic".into(), json!(usage.schematic));
+                component
+                    .extra
+                    .insert("used_in_pcb".into(), json!(usage.pcb));
+                component
+                    .extra
+                    .insert("usage_check_error".into(), Value::Null);
+            }
+        }
+        Err(error) => {
+            for component in &mut out {
+                component.extra.remove("_usage_symbol_name");
+                component.extra.remove("_usage_footprint_name");
+                component
+                    .extra
+                    .insert("used_in_schematic".into(), Value::Bool(false));
+                component
+                    .extra
+                    .insert("used_in_pcb".into(), Value::Bool(false));
+                component
+                    .extra
+                    .insert("usage_check_error".into(), Value::String(error.clone()));
+            }
+        }
     }
     out.sort_by_key(|a| a.mpn.to_lowercase());
     Ok(out)
+}
+
+#[tauri::command]
+fn delete_library_resources(
+    project: String,
+    mpn: String,
+    symbol_name: String,
+    footprint_name: String,
+    provider_part_number: String,
+    resources: Vec<String>,
+) -> Result<library_resources::DeleteReport, String> {
+    library_resources::delete_resources(
+        Path::new(&project),
+        &mpn,
+        &resources,
+        &symbol_name,
+        &footprint_name,
+        &provider_part_number,
+    )
 }
 
 #[tauri::command]
@@ -1639,6 +1747,7 @@ pub fn run() {
             providers_import,
             quit_app,
             project_components,
+            delete_library_resources,
             history,
             scan_downloads,
             reset_downloads,

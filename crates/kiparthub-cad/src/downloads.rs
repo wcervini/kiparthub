@@ -1,10 +1,34 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use kiparthub_core::Result;
+use kiparthub_core::{KiparThubError, Result};
+use kiparthub_kicad::project::resolve_project_root;
 use serde::{Deserialize, Serialize};
+
+/// Prepara un directorio seguro para guardar los ZIP CSE dentro del proyecto.
+pub fn project_cse_download_dir(project_path: &Path) -> Result<PathBuf> {
+    let root = resolve_project_root(project_path)?;
+    let mut directory = root;
+    for segment in [".kiparthub", "downloads", "cse"] {
+        directory.push(segment);
+        match fs::symlink_metadata(&directory) {
+            Ok(metadata) if metadata.file_type().is_dir() => {}
+            Ok(_) => {
+                return Err(KiparThubError::validation(format!(
+                    "La ruta de descargas del proyecto no es una carpeta segura: {}",
+                    directory.display()
+                )))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&directory)?;
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(directory)
+}
 
 /// Archivo ZIP detectado y estable en la carpeta de Descargas.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -124,7 +148,10 @@ pub fn zip_looks_compatible(path: &Path) -> bool {
         let Ok(entry) = archive.by_index(index) else {
             continue;
         };
-        let lower = entry.name().to_lowercase();
+        let Ok(name) = entry.name() else {
+            continue;
+        };
+        let lower = name.to_lowercase();
         if lower.starts_with("__macosx/") || lower.contains("/._") {
             continue;
         }

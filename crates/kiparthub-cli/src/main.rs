@@ -5,7 +5,7 @@ use std::process::{Command as ProcessCommand, ExitCode};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use kiparthub_cad::archive::{read_import_paths, ArchiveLimits};
-use kiparthub_cad::downloads::DownloadWatcher;
+use kiparthub_cad::downloads::{project_cse_download_dir, DownloadWatcher};
 use kiparthub_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
 use kiparthub_cad::validate::{validate_3d, validate_project};
 use kiparthub_core::cache::Cache;
@@ -1119,7 +1119,7 @@ fn cmd_cse(command: CseCommand) -> Result<u8> {
             let config = Config::load()?;
             let (email, password) = config.require_cse_credentials()?;
             let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
-            let destination = data_dir().join("cse-downloads");
+            let destination = project_cse_download_dir(&project)?;
             let downloaded = provider.download_to_file(
                 &part_id,
                 &mpn,

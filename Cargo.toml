@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "2.1.0"
+version = "2.3.3"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT"
@@ -29,7 +29,7 @@ base64 = "0.22"
 aes-gcm = "0.10"
 getrandom = "0.2"
 ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
-zip = { version = "2.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 clap = { version = "4.6", features = ["derive"] }
