@@ -488,7 +488,7 @@
     if (!window.confirm(prompt)) return;
     deletingLibraryMpn = component.mpn;
     try {
-      const report = await api.deleteLibraryResources(project.path, component.mpn, resources);
+      const report = await api.deleteLibraryResources(project.path, component, resources);
       librarySelections = { ...librarySelections, [component.mpn]: [] };
       await refreshLibrary();
       const shared = report.preserved_shared_resources.length
@@ -512,7 +512,8 @@
   }
 
   function libraryDeletionBlocked(component: Component): boolean {
-    return component.extra?.managed_by_manifest !== true
+    return (component.extra?.managed_by_manifest !== true
+      && component.extra?.deletable_local_resources !== true)
       || typeof component.extra?.usage_check_error === 'string'
       || component.extra?.used_in_schematic === true
       || component.extra?.used_in_pcb === true;
@@ -3075,8 +3076,8 @@
                   </div>
                   {#if libraryUseReason(component)}
                     <p class="hint" role="status">{libraryUseReason(component)}</p>
-                  {:else if component.extra?.managed_by_manifest !== true}
-                    <p class="hint">Este recurso local no tiene una entrada propia en el manifiesto y no se puede eliminar desde aquí.</p>
+                  {:else if component.extra?.managed_by_manifest !== true && component.extra?.deletable_local_resources === true}
+                    <p class="hint">Recursos locales detectados fuera del manifiesto; se eliminarán de la biblioteca del proyecto.</p>
                   {/if}
                   <div class="actions">
                     <button

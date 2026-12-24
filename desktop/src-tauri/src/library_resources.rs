@@ -6,11 +6,11 @@ use kiparthub_core::models::{normalize_mpn_key, Component};
 use kiparthub_kicad::agents_md::update_agents_md;
 use kiparthub_kicad::footprint_lib::get_models;
 use kiparthub_kicad::project::{
-    resolve_project_root, FOOTPRINT_LIB_REL, LEGACY_MANIFEST_REL, MANIFEST_REL, MODELS_DIR_REL,
-    SYMBOL_LIB_REL,
+    resolve_project_root, FOOTPRINT_LIB_REL, LEGACY_FOOTPRINT_LIB_REL, LEGACY_MANIFEST_REL,
+    LEGACY_SYMBOL_LIB_REL, MANIFEST_REL, MODELS_DIR_REL, SYMBOL_LIB_REL,
 };
 use kiparthub_kicad::sexpr::{parse_sexpr, SExpr};
-use kiparthub_kicad::symbol_lib::remove_symbol;
+use kiparthub_kicad::symbol_lib::{extract_symbol_blocks, remove_symbol};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -227,6 +227,9 @@ pub fn delete_resources(
     project: &Path,
     requested_mpn: &str,
     resources: &[String],
+    requested_symbol: &str,
+    requested_footprint: &str,
+    provider_part_number: &str,
 ) -> Result<DeleteReport, String> {
     if resources.is_empty() {
         return Err("Selecciona al menos un recurso para eliminar.".to_string());
@@ -251,19 +254,23 @@ pub fn delete_resources(
     } else {
         root.join(LEGACY_MANIFEST_REL)
     };
-    if !manifest_path.is_file() {
-        return Err(
-            "El proyecto no tiene un manifiesto gestionado; no se puede borrar de forma segura."
-                .to_string(),
-        );
+    let has_manifest = manifest_path.is_file();
+    let mut manifest: Value = if has_manifest {
+        let manifest_text =
+            fs::read_to_string(&manifest_path).map_err(|error| error.to_string())?;
+        serde_json::from_str(&manifest_text)
+            .map_err(|error| format!("El manifiesto del proyecto no es válido: {error}"))?
+    } else {
+        json!({"components": {}})
+    };
+    if has_manifest && !manifest.get("components").is_some_and(Value::is_object) {
+        return Err("El manifiesto no contiene una lista de componentes válida.".to_string());
     }
-    let manifest_text = fs::read_to_string(&manifest_path).map_err(|error| error.to_string())?;
-    let mut manifest: Value = serde_json::from_str(&manifest_text)
-        .map_err(|error| format!("El manifiesto del proyecto no es válido: {error}"))?;
     let components = manifest
         .get("components")
         .and_then(Value::as_object)
-        .ok_or_else(|| "El manifiesto no contiene una lista de componentes válida.".to_string())?;
+        .cloned()
+        .unwrap_or_default();
     let normalized_mpn = normalize_mpn_key(requested_mpn);
     let key = components
         .iter()
@@ -271,18 +278,30 @@ pub fn delete_resources(
             let entry_mpn = entry.get("mpn").and_then(Value::as_str).unwrap_or(key);
             normalize_mpn_key(entry_mpn) == normalized_mpn
         })
-        .map(|(key, _)| key.clone())
-        .ok_or_else(|| format!("No se encontró {requested_mpn} en el manifiesto del proyecto."))?;
-    let entry = components.get(&key).cloned().unwrap_or(Value::Null);
+        .map(|(key, _)| key.clone());
+    let entry = key
+        .as_ref()
+        .and_then(|key| components.get(key))
+        .cloned()
+        .unwrap_or(Value::Null);
     let mut component: Component = serde_json::from_value(entry.clone()).unwrap_or_default();
-    if component.mpn.is_empty() {
+    if component.mpn.is_empty() || entry.is_null() {
         component.mpn = requested_mpn.to_string();
+    }
+    if component.provider_part_number.is_empty() {
+        component.provider_part_number = provider_part_number.to_string();
     }
     if component.symbol_name.is_empty() {
         component.symbol_name = manifest_ref_name(&entry, "symbol_ref");
     }
+    if component.symbol_name.is_empty() {
+        component.symbol_name = requested_symbol.to_string();
+    }
     if component.footprint_name.is_empty() {
         component.footprint_name = manifest_ref_name(&entry, "footprint_ref");
+    }
+    if component.footprint_name.is_empty() {
+        component.footprint_name = requested_footprint.to_string();
     }
     let usage = component_usage(&design, &component);
     if usage.schematic || usage.pcb {
@@ -300,10 +319,6 @@ pub fn delete_resources(
         ));
     }
 
-    let components = manifest
-        .get("components")
-        .and_then(Value::as_object)
-        .ok_or_else(|| "El manifiesto no contiene una lista de componentes válida.".to_string())?;
     let symbol_name = entry
         .get("symbol_ref")
         .and_then(Value::as_str)
@@ -312,11 +327,15 @@ pub fn delete_resources(
         .unwrap_or(&component.symbol_name)
         .to_string();
     let symbol_raw = entry.get("symbol").and_then(Value::as_str).unwrap_or("");
-    let symbol_path = resolve_asset_path(
-        &root,
-        symbol_raw,
-        (!symbol_name.is_empty()).then_some(SYMBOL_LIB_REL),
-    )?;
+    let symbol_path = if symbol_raw.trim().is_empty() && !symbol_name.is_empty() {
+        find_symbol_library(&root, &symbol_name)?
+    } else {
+        resolve_asset_path(
+            &root,
+            symbol_raw,
+            (!symbol_name.is_empty()).then_some(SYMBOL_LIB_REL),
+        )?
+    };
     let footprint_name = entry
         .get("footprint_ref")
         .and_then(Value::as_str)
@@ -324,13 +343,14 @@ pub fn delete_resources(
         .filter(|value| !value.is_empty())
         .unwrap_or(&component.footprint_name)
         .to_string();
-    let footprint_fallback = (!footprint_name.is_empty())
-        .then(|| format!("{FOOTPRINT_LIB_REL}/{footprint_name}.kicad_mod"));
-    let footprint_path = resolve_asset_path(
-        &root,
-        entry.get("footprint").and_then(Value::as_str).unwrap_or(""),
-        footprint_fallback.as_deref(),
-    )?;
+    let footprint_raw = entry.get("footprint").and_then(Value::as_str).unwrap_or("");
+    let footprint_path = if footprint_raw.trim().is_empty() && !footprint_name.is_empty() {
+        find_footprint_file(&root, &footprint_name)?
+    } else {
+        let footprint_fallback = (!footprint_name.is_empty())
+            .then(|| format!("{FOOTPRINT_LIB_REL}/{footprint_name}.kicad_mod"));
+        resolve_asset_path(&root, footprint_raw, footprint_fallback.as_deref())?
+    };
     let model_path = find_model_path(&root, &entry, &component)?;
     let datasheet_path = resolve_asset_path(
         &root,
@@ -347,8 +367,14 @@ pub fn delete_resources(
 
     if selected.contains("symbol") {
         if let Some(path) = symbol_path.as_ref() {
-            let shared =
-                resource_is_shared(&root, components, &key, "symbol", path, Some(&symbol_name))?;
+            let shared = resource_is_shared(
+                &root,
+                &components,
+                key.as_deref(),
+                "symbol",
+                path,
+                Some(&symbol_name),
+            )?;
             if shared {
                 preserved_shared_resources.push("símbolo compartido".to_string());
             } else {
@@ -367,8 +393,8 @@ pub fn delete_resources(
         if let Some(path) = footprint_path.as_ref() {
             let shared = resource_is_shared(
                 &root,
-                components,
-                &key,
+                &components,
+                key.as_deref(),
                 "footprint",
                 path,
                 Some(&footprint_name),
@@ -383,7 +409,8 @@ pub fn delete_resources(
 
     if selected.contains("model3d") {
         if let Some(path) = model_path.as_ref() {
-            let shared = resource_is_shared(&root, components, &key, "model", path, None)?;
+            let shared =
+                resource_is_shared(&root, &components, key.as_deref(), "model", path, None)?;
             let referenced_elsewhere =
                 model_referenced_elsewhere(&root, path, footprint_path.as_deref())?;
             if shared || referenced_elsewhere {
@@ -395,8 +422,8 @@ pub fn delete_resources(
                 if let Some(footprint) = footprint_path.as_ref() {
                     if resource_is_shared(
                         &root,
-                        components,
-                        &key,
+                        &components,
+                        key.as_deref(),
                         "footprint",
                         footprint,
                         Some(&footprint_name),
@@ -418,8 +445,14 @@ pub fn delete_resources(
 
     if selected.contains("datasheet") {
         if let Some(path) = datasheet_path.as_ref() {
-            let shared =
-                resource_is_shared(&root, components, &key, "datasheet_local", path, None)?;
+            let shared = resource_is_shared(
+                &root,
+                &components,
+                key.as_deref(),
+                "datasheet_local",
+                path,
+                None,
+            )?;
             if shared {
                 preserved_shared_resources.push("datasheet compartido".to_string());
             } else {
@@ -428,53 +461,57 @@ pub fn delete_resources(
         }
     }
 
-    if remove_component {
-        manifest
+    if let Some(key) = key.as_deref() {
+        if remove_component {
+            manifest
+                .get_mut("components")
+                .and_then(Value::as_object_mut)
+                .and_then(|components| components.remove(key));
+        } else if let Some(entry) = manifest
             .get_mut("components")
             .and_then(Value::as_object_mut)
-            .and_then(|components| components.remove(&key));
-    } else if let Some(entry) = manifest
-        .get_mut("components")
-        .and_then(Value::as_object_mut)
-        .and_then(|components| components.get_mut(&key))
-        .and_then(Value::as_object_mut)
-    {
-        for resource in &selected {
-            match *resource {
-                "symbol" => {
-                    entry.insert("symbol".to_string(), Value::String(String::new()));
-                    entry.insert("symbol_ref".to_string(), Value::String(String::new()));
+            .and_then(|components| components.get_mut(key))
+            .and_then(Value::as_object_mut)
+        {
+            for resource in &selected {
+                match *resource {
+                    "symbol" => {
+                        entry.insert("symbol".to_string(), Value::String(String::new()));
+                        entry.insert("symbol_ref".to_string(), Value::String(String::new()));
+                    }
+                    "footprint" => {
+                        entry.insert("footprint".to_string(), Value::String(String::new()));
+                        entry.insert("footprint_ref".to_string(), Value::String(String::new()));
+                    }
+                    "model3d" => {
+                        entry.insert("model".to_string(), Value::String(String::new()));
+                        entry.insert("model_checks".to_string(), json!([]));
+                    }
+                    "datasheet" => {
+                        entry.insert("datasheet_local".to_string(), Value::String(String::new()));
+                    }
+                    _ => {}
                 }
-                "footprint" => {
-                    entry.insert("footprint".to_string(), Value::String(String::new()));
-                    entry.insert("footprint_ref".to_string(), Value::String(String::new()));
-                }
-                "model3d" => {
-                    entry.insert("model".to_string(), Value::String(String::new()));
-                    entry.insert("model_checks".to_string(), json!([]));
-                }
-                "datasheet" => {
-                    entry.insert("datasheet_local".to_string(), Value::String(String::new()));
-                }
-                _ => {}
             }
         }
     }
-    manifest["updated_at"] = Value::String(chrono::Utc::now().to_rfc3339());
-    let updated_manifest = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?
-    );
-    let agents_path = root.join("AGENTS.md");
-    let agents_text = if agents_path.is_file() {
-        fs::read_to_string(&agents_path).map_err(|error| error.to_string())?
-    } else {
-        String::new()
-    };
-    let updated_agents =
-        update_agents_md(&agents_text, &manifest).map_err(|error| error.to_string())?;
-    writes.insert(manifest_path.clone(), updated_manifest.into_bytes());
-    writes.insert(agents_path.clone(), updated_agents.into_bytes());
+    if has_manifest && key.is_some() {
+        manifest["updated_at"] = Value::String(chrono::Utc::now().to_rfc3339());
+        let updated_manifest = format!(
+            "{}\n",
+            serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?
+        );
+        let agents_path = root.join("AGENTS.md");
+        let agents_text = if agents_path.is_file() {
+            fs::read_to_string(&agents_path).map_err(|error| error.to_string())?
+        } else {
+            String::new()
+        };
+        let updated_agents =
+            update_agents_md(&agents_text, &manifest).map_err(|error| error.to_string())?;
+        writes.insert(manifest_path.clone(), updated_manifest.into_bytes());
+        writes.insert(agents_path.clone(), updated_agents.into_bytes());
+    }
 
     for path in writes.keys().chain(deletes.iter()) {
         create_backup(path)?;
@@ -583,6 +620,97 @@ fn collect_footprint_files(directory: &Path, out: &mut Vec<PathBuf>) -> Result<(
         }
     }
     Ok(())
+}
+
+fn find_symbol_library(root: &Path, symbol_name: &str) -> Result<Option<PathBuf>, String> {
+    let mut candidates =
+        BTreeSet::from([root.join(SYMBOL_LIB_REL), root.join(LEGACY_SYMBOL_LIB_REL)]);
+    for directory in [root.to_path_buf(), root.join("libraries/symbols")] {
+        let entries = match fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(format!("No se pudieron revisar símbolos locales: {error}")),
+        };
+        for item in entries {
+            let path = item.map_err(|error| error.to_string())?.path();
+            if path
+                .extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|value| value.eq_ignore_ascii_case("kicad_sym"))
+            {
+                candidates.insert(path);
+            }
+        }
+    }
+    let mut matches = Vec::new();
+    for path in candidates {
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                return Err(format!(
+                    "No se pudo inspeccionar {}: {error}",
+                    path.display()
+                ))
+            }
+        };
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            continue;
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|error| format!("No se pudo leer {}: {error}", path.display()))?;
+        let blocks = extract_symbol_blocks(&text)
+            .map_err(|error| format!("No se pudo revisar {}: {error}", path.display()))?;
+        if blocks.iter().any(|(name, _)| name == symbol_name) {
+            let canonical = fs::canonicalize(&path).map_err(|error| error.to_string())?;
+            if !canonical.starts_with(root) {
+                return Err(format!(
+                    "La biblioteca sale del proyecto: {}",
+                    path.display()
+                ));
+            }
+            matches.push(canonical);
+        }
+    }
+    matches.sort();
+    matches.dedup();
+    match matches.as_slice() {
+        [] => Ok(None),
+        [path] => Ok(Some(path.clone())),
+        _ => Err(format!("El símbolo «{symbol_name}» aparece en varias bibliotecas locales; no se puede elegir un archivo seguro.")),
+    }
+}
+
+fn find_footprint_file(root: &Path, footprint_name: &str) -> Result<Option<PathBuf>, String> {
+    let mut files = Vec::new();
+    collect_footprint_files(&root.join("libraries/footprints"), &mut files)?;
+    files.push(
+        root.join(LEGACY_FOOTPRINT_LIB_REL)
+            .join(format!("{footprint_name}.kicad_mod")),
+    );
+    let mut matches = Vec::new();
+    for path in files {
+        if path
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .is_some_and(|value| value.eq_ignore_ascii_case(footprint_name))
+        {
+            if let Some(resolved) = resolve_asset_path(
+                root,
+                &path.strip_prefix(root).unwrap_or(&path).to_string_lossy(),
+                None,
+            )? {
+                matches.push(resolved);
+            }
+        }
+    }
+    matches.sort();
+    matches.dedup();
+    match matches.as_slice() {
+        [] => Ok(None),
+        [path] => Ok(Some(path.clone())),
+        _ => Err(format!("La huella «{footprint_name}» aparece en varias bibliotecas locales; no se puede elegir un archivo seguro.")),
+    }
 }
 
 fn resource_label(resource: &str) -> &'static str {
@@ -702,13 +830,13 @@ fn find_model_path(
 fn resource_is_shared(
     root: &Path,
     components: &serde_json::Map<String, Value>,
-    current_key: &str,
+    current_key: Option<&str>,
     field: &str,
     target: &Path,
     name: Option<&str>,
 ) -> Result<bool, String> {
     for (key, entry) in components {
-        if key == current_key {
+        if current_key == Some(key.as_str()) {
             continue;
         }
         if let Some(name) = name {

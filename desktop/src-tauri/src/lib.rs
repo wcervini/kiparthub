@@ -1468,6 +1468,16 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
                 component
                     .extra
                     .insert("managed_by_manifest".into(), Value::Bool(true));
+                component.extra.insert(
+                    "deletable_local_resources".into(),
+                    json!(
+                        component.has_symbol
+                            || component.has_footprint
+                            || component.has_3d_model
+                            || component.extra.get("has_local_datasheet")
+                                == Some(&Value::Bool(true))
+                    ),
+                );
                 for (field, key_name) in [
                     ("_usage_symbol_name", "symbol_ref"),
                     ("_usage_footprint_name", "footprint_ref"),
@@ -1511,6 +1521,10 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
             component.has_footprint = !footprint_name.is_empty();
             component.footprint_name = footprint_name;
             component.has_3d_model = model_names.contains_key(&normalize_mpn_key(&component.mpn));
+            component.extra.insert(
+                "deletable_local_resources".into(),
+                json!(component.has_symbol || component.has_footprint || component.has_3d_model),
+            );
             out.push(component);
         }
     }
@@ -1539,6 +1553,10 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
             &symbol_names,
             &footprint_names,
             &model_names,
+        );
+        component.extra.insert(
+            "deletable_local_resources".into(),
+            json!(component.has_symbol || component.has_footprint || component.has_3d_model),
         );
         out.push(component);
     }
@@ -1602,9 +1620,19 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
 fn delete_library_resources(
     project: String,
     mpn: String,
+    symbol_name: String,
+    footprint_name: String,
+    provider_part_number: String,
     resources: Vec<String>,
 ) -> Result<library_resources::DeleteReport, String> {
-    library_resources::delete_resources(Path::new(&project), &mpn, &resources)
+    library_resources::delete_resources(
+        Path::new(&project),
+        &mpn,
+        &resources,
+        &symbol_name,
+        &footprint_name,
+        &provider_part_number,
+    )
 }
 
 #[tauri::command]
