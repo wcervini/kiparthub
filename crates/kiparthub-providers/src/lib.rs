@@ -61,6 +61,28 @@ pub struct ProviderSearchResponse {
     pub provider_errors: Vec<String>,
 }
 
+/// Dependencias que recibe un adaptador al ejecutar el contrato de búsqueda.
+/// El transporte HTTP compartido es opcional; sin él, cada proveedor conserva
+/// el transporte que ya usa actualmente.
+pub struct ProviderSearchContext<'a> {
+    pub config: &'a Config,
+    pub http: Option<&'a HttpClient>,
+}
+
+/// Contrato para convertir la búsqueda de un proveedor en resultados normalizados.
+/// `supports` identifica qué `ProviderConfig.kind` puede atender el adaptador;
+/// `search` devuelve siempre el mismo DTO independiente del proveedor.
+pub trait ProviderSearchAdapter: Send + Sync {
+    fn supports(&self, provider_kind: &str) -> bool;
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>>;
+}
+
 fn mouser_config(provider: &ProviderConfig) -> Config {
     let mut config = Config::load().unwrap_or_default();
     if !provider.api_key.is_empty() {
@@ -1198,6 +1220,119 @@ fn search_generic(
     Ok(results)
 }
 
+/// Adaptador de Mouser al contrato normalizado de búsqueda.
+pub struct MouserSearchAdapter;
+
+impl ProviderSearchAdapter for MouserSearchAdapter {
+    fn supports(&self, provider_kind: &str) -> bool {
+        provider_kind == "mouser"
+    }
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>> {
+        let Some(http) = context.http else {
+            return search_mouser(provider, query);
+        };
+        let config = mouser_config(provider);
+        let base_url = if provider.url.trim().is_empty() {
+            kiparthub_mouser::MOUSER_BASE_URL
+        } else {
+            provider.url.trim()
+        };
+        MouserProvider::new(config)
+            .with_base_url(base_url)
+            .with_http(http.clone())
+            .search(query, "", "auto", 15)
+            .map(map_mouser_components)
+    }
+}
+
+/// Adaptador de CSE/SamacSys al contrato normalizado de búsqueda.
+pub struct CseSearchAdapter;
+
+impl ProviderSearchAdapter for CseSearchAdapter {
+    fn supports(&self, provider_kind: &str) -> bool {
+        provider_kind == "cse"
+    }
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>> {
+        let Some(http) = context.http else {
+            return search_cse(provider, query);
+        };
+        CseProvider::new()
+            .with_http(http.clone())
+            .search_parts(query)
+            .map(|parts| {
+                let mut results = search_cse_from_parts(provider, parts);
+                results.sort_by(|a, b| a.mpn.cmp(&b.mpn));
+                results
+            })
+    }
+}
+
+/// Adaptador de DigiKey al contrato normalizado de búsqueda.
+pub struct DigiKeySearchAdapter;
+
+impl ProviderSearchAdapter for DigiKeySearchAdapter {
+    fn supports(&self, provider_kind: &str) -> bool {
+        provider_kind == "digikey"
+    }
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>> {
+        search_digikey(provider, query, context.http, context.config)
+    }
+}
+
+/// Adaptador de Farnell/Element14 al contrato normalizado de búsqueda.
+pub struct FarnellSearchAdapter;
+
+impl ProviderSearchAdapter for FarnellSearchAdapter {
+    fn supports(&self, provider_kind: &str) -> bool {
+        provider_kind == "farnell"
+    }
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>> {
+        search_farnell(provider, query, context.http, context.config)
+    }
+}
+
+/// Adaptador de respaldo para proveedores genéricos configurados por URL/JSON.
+pub struct GenericSearchAdapter;
+
+impl ProviderSearchAdapter for GenericSearchAdapter {
+    fn supports(&self, _provider_kind: &str) -> bool {
+        true
+    }
+
+    fn search(
+        &self,
+        provider: &ProviderConfig,
+        query: &str,
+        context: &ProviderSearchContext<'_>,
+    ) -> Result<Vec<ProviderSearchResult>> {
+        search_generic(provider, query, context.http, context.config)
+    }
+}
+
 fn matches_filters(result: &ProviderSearchResult, request: &ProviderSearchRequest) -> bool {
     (!request.require_datasheet || result.has_datasheet)
         && (!request.require_footprint || result.has_footprint)
@@ -1219,6 +1354,33 @@ pub fn search_providers_with_http(
     request: &ProviderSearchRequest,
     shared_http: Option<Arc<HttpClient>>,
 ) -> ProviderSearchResponse {
+    let config = Config::load().unwrap_or_default();
+    let adapters: [&dyn ProviderSearchAdapter; 5] = [
+        &MouserSearchAdapter,
+        &CseSearchAdapter,
+        &DigiKeySearchAdapter,
+        &FarnellSearchAdapter,
+        &GenericSearchAdapter,
+    ];
+    search_providers_with_adapters(
+        providers,
+        request,
+        &adapters,
+        shared_http.as_deref(),
+        &config,
+    )
+}
+
+/// Ejecuta los adaptadores registrados y normaliza sus resultados.
+/// El primer adaptador cuyo `supports` acepte el tipo del proveedor lo atiende;
+/// incluye `GenericSearchAdapter` al final para conservar el respaldo por URL/JSON.
+pub fn search_providers_with_adapters(
+    providers: &[ProviderConfig],
+    request: &ProviderSearchRequest,
+    adapters: &[&dyn ProviderSearchAdapter],
+    shared_http: Option<&HttpClient>,
+    config: &Config,
+) -> ProviderSearchResponse {
     let query = request.query.trim().to_string();
     let mut response = ProviderSearchResponse {
         query: query.clone(),
@@ -1231,7 +1393,10 @@ pub fn search_providers_with_http(
             .push("Introduce al menos 2 caracteres para buscar.".to_string());
         return response;
     }
-    let config = Config::load().unwrap_or_default();
+    let context = ProviderSearchContext {
+        config,
+        http: shared_http,
+    };
     for provider in providers {
         if !provider.enabled {
             continue;
@@ -1241,40 +1406,15 @@ pub fn search_providers_with_http(
                 continue;
             }
         }
-        let results: Result<Vec<ProviderSearchResult>> = match provider.kind.as_str() {
-            "mouser" => {
-                if let Some(http) = &shared_http {
-                    let config = mouser_config(provider);
-                    let base_url = if provider.url.trim().is_empty() {
-                        kiparthub_mouser::MOUSER_BASE_URL
-                    } else {
-                        provider.url.trim()
-                    };
-                    let client = MouserProvider::new(config)
-                        .with_base_url(base_url)
-                        .with_http((**http).clone());
-                    client
-                        .search(&query, "", "auto", 15)
-                        .map(map_mouser_components)
-                } else {
-                    search_mouser(provider, &query)
-                }
-            }
-            "cse" => {
-                if let Some(http) = &shared_http {
-                    let client = CseProvider::new().with_http((**http).clone());
-                    client.search_parts(&query).map(|parts| {
-                        let mut result = search_cse_from_parts(provider, parts);
-                        result.sort_by(|a, b| a.mpn.cmp(&b.mpn));
-                        result
-                    })
-                } else {
-                    search_cse(provider, &query)
-                }
-            }
-            "digikey" => search_digikey(provider, &query, shared_http.as_deref(), &config),
-            "farnell" => search_farnell(provider, &query, shared_http.as_deref(), &config),
-            _ => search_generic(provider, &query, shared_http.as_deref(), &config),
+        let results = match adapters
+            .iter()
+            .find(|adapter| adapter.supports(&provider.kind))
+        {
+            Some(adapter) => adapter.search(provider, &query, &context),
+            None => Err(KiparThubError::Validation(format!(
+                "No hay adaptador de búsqueda para el proveedor {}.",
+                provider.kind
+            ))),
         };
         match results {
             Ok(mut items) => {
@@ -1437,6 +1577,29 @@ mod tests {
         }
     }
 
+    struct FixtureAdapter;
+
+    impl ProviderSearchAdapter for FixtureAdapter {
+        fn supports(&self, provider_kind: &str) -> bool {
+            provider_kind == "fixture"
+        }
+
+        fn search(
+            &self,
+            _provider: &ProviderConfig,
+            query: &str,
+            context: &ProviderSearchContext<'_>,
+        ) -> Result<Vec<ProviderSearchResult>> {
+            assert_eq!(context.config.max_download_mb, 80);
+            assert!(context.http.is_none());
+            Ok(vec![ProviderSearchResult {
+                mpn: query.to_string(),
+                has_datasheet: true,
+                ..Default::default()
+            }])
+        }
+    }
+
     fn json_response(value: Value) -> Result<HttpResponse> {
         Ok(HttpResponse {
             status: 200,
@@ -1462,6 +1625,34 @@ mod tests {
             supports_3d: true,
             supports_pinout: true,
         }
+    }
+
+    #[test]
+    fn custom_adapter_uses_injected_contract_and_normalized_result() {
+        let provider = ProviderConfig {
+            id: 42,
+            name: "Proveedor de prueba".to_string(),
+            kind: "fixture".to_string(),
+            supports_datasheet: true,
+            ..Default::default()
+        };
+        let request = ProviderSearchRequest {
+            query: "  AB123  ".to_string(),
+            ..Default::default()
+        };
+        let config = Config::default();
+        let adapter = FixtureAdapter;
+        let response =
+            search_providers_with_adapters(&[provider], &request, &[&adapter], None, &config);
+
+        assert_eq!(response.query, "AB123");
+        assert!(response.provider_errors.is_empty());
+        assert_eq!(response.results.len(), 1);
+        assert_eq!(response.results[0].mpn, "AB123");
+        assert_eq!(response.results[0].provider_id, 42);
+        assert_eq!(response.results[0].provider_name, "Proveedor de prueba");
+        assert_eq!(response.results[0].provider_kind, "fixture");
+        assert!(response.results[0].has_datasheet);
     }
 
     #[test]

@@ -2157,7 +2157,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-cad"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "kiparthub-core",
@@ -2172,7 +2172,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-cli"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "clap",
  "kiparthub-cad",
@@ -2188,7 +2188,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-core"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -2207,7 +2207,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-cse"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "kiparthub-cad",
@@ -2222,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-desktop"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "kiparthub-cad",
  "kiparthub-core",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-kicad"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "getrandom 0.2.17",
@@ -2252,7 +2252,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-mouser"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "kiparthub-core",
@@ -2265,7 +2265,7 @@ dependencies = [
 
 [[package]]
 name = "kiparthub-providers"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "kiparthub-core",

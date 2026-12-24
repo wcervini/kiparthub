@@ -92,6 +92,24 @@ impl ProjectImporter {
         self
     }
 
+    /// Descarga únicamente el datasheet de un componente al proyecto.
+    pub fn import_datasheet_only(
+        &self,
+        url: &str,
+        manufacturer: &str,
+        mpn: &str,
+    ) -> Result<crate::datasheet::DatasheetResult> {
+        crate::datasheet::download_datasheet(
+            url,
+            &self.root,
+            manufacturer,
+            mpn,
+            &self.http,
+            Some(self.max_download_mb * 1024 * 1024),
+            false,
+        )
+    }
+
     pub fn load_manifest(&self) -> Result<Value> {
         let manifest_path = if self.manifest_path.exists() {
             self.manifest_path.clone()

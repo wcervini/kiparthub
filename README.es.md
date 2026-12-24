@@ -21,7 +21,7 @@ de bibliotecas mediante `${KIPRJMOD}`.
 > al primer arranque; las variables de entorno, keyring y proyectos KiCad heredados con
 > `tecnokey` / `TecnoKey.*` / `TECNOKEY-PLUGIN` siguen siendo legibles por compatibilidad.
 
-> Versión **2.0.0**. Verificado en Linux (CachyOS/Arch) con Rust 1.98.1, Node 24.19.0 y
+> Versión **2.1.0**. Verificado en Linux (CachyOS/Arch) con Rust 1.98.1, Node 24.19.0 y
 > KiCad 10.0.9. Las pruebas realmente ejecutadas y sus resultados están en
 > [`docs/VERIFICACION.md`](docs/VERIFICACION.md).
 
@@ -76,7 +76,10 @@ de bibliotecas mediante `${KIPRJMOD}`.
   proveedores completos o elementos individuales** e **importar los seleccionados al proyecto
   abierto**: CSE descarga el ZIP KiCad (símbolo/huella/3D), y Mouser/DigiKey/Farnell/genérico
   importan metadatos y datasheet disponible; si el mismo MPN está en varios proveedores se prioriza
-  CSE.
+  CSE. Antes de importar o actualizar se pueden elegir datasheet, símbolo, huella y 3D por separado,
+  o usar los ajustes rápidos de todo, solo datasheet y solo CAD.
+- La biblioteca local recorre todas las bibliotecas de símbolos/huellas del proyecto y detecta
+  modelos STEP/STP/WRL por MPN, incluso recursos aún no registrados en el manifiesto KiparThub.
 - **Generador/editor de BOM**: lee los componentes del esquemático KiCad (incluidas subhojas),
   agrupa referencias equivalentes, calcula cantidades, incorpora precio unitario/moneda/total,
   consulta Mouser para obtener precio por escala, stock, SKU, estado comercial, disponibilidad y
@@ -153,17 +156,17 @@ Responsabilidades clave:
 
 ```bash
 # CLI + escritorio en un tar.gz (generado con scripts/package-linux.sh)
-tar -xzf dist/linux/kiparthub-desktop-2.0.0-linux-x86_64-unknown-linux-gnu.tar.gz
-install -Dm755 kiparthub-desktop-2.0.0/bin/kiparthub ~/.local/bin/kiparthub
-install -Dm755 kiparthub-desktop-2.0.0/bin/kiparthub-desktop ~/.local/bin/kiparthub-desktop
+tar -xzf dist/linux/kiparthub-desktop-2.1.0-linux-x86_64-unknown-linux-gnu.tar.gz
+install -Dm755 kiparthub-desktop-2.1.0/bin/kiparthub ~/.local/bin/kiparthub
+install -Dm755 kiparthub-desktop-2.1.0/bin/kiparthub-desktop ~/.local/bin/kiparthub-desktop
 install -Dm644 packaging/com.kiparthub.desktop.desktop ~/.local/share/applications/
 install -Dm644 desktop/src-tauri/icons/128x128.png ~/.local/share/icons/hicolor/128x128/apps/kiparthub-desktop.png
 
 # Paquete Arch/CachyOS local (generado con scripts/package-arch.sh)
-sudo pacman -U dist/arch/kiparthub-desktop-bin-2.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/arch/kiparthub-desktop-bin-2.1.0-1-x86_64.pkg.tar.zst
 
 # Paquete Debian/Ubuntu generado por Tauri
-sudo dpkg -i "target/release/bundle/deb/KiparThub Desktop_2.0.0_amd64.deb"
+sudo dpkg -i "target/release/bundle/deb/KiparThub Desktop_2.1.0_amd64.deb"
 ```
 
 ### CLI desde el código fuente

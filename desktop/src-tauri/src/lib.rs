@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kiparthub_cad::archive::{read_import_paths, ArchiveLimits, BundleSummary};
+use kiparthub_cad::datasheet::DatasheetResult;
 use kiparthub_cad::downloads::{DownloadCandidate, DownloadWatcher};
 use kiparthub_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
 use kiparthub_cad::validate::{
@@ -37,7 +38,9 @@ use kiparthub_kicad::symbol_lib::{
 };
 use kiparthub_mouser::bom_lookup::enrich_bom_rows;
 use kiparthub_mouser::MouserProvider;
-use kiparthub_providers::{search_providers, ProviderSearchRequest, ProviderSearchResult};
+use kiparthub_providers::{
+    search_providers, ProviderSearchRequest, ProviderSearchResponse, ProviderSearchResult,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::State;
@@ -433,8 +436,50 @@ struct ImportRequest {
     component: Option<Component>,
     allow_unadvised: bool,
     allow_restricted_license: bool,
-    download_datasheets: bool,
+    resources: ImportResourceSelection,
     dry_run: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct ImportResourceSelection {
+    datasheet: bool,
+    symbol: bool,
+    footprint: bool,
+    model3d: bool,
+}
+
+impl Default for ImportResourceSelection {
+    fn default() -> Self {
+        Self {
+            datasheet: true,
+            symbol: true,
+            footprint: true,
+            model3d: true,
+        }
+    }
+}
+
+fn apply_import_resource_selection(
+    bundle: &mut kiparthub_cad::archive::AssetBundle,
+    resources: &ImportResourceSelection,
+) {
+    if !resources.symbol {
+        bundle.symbol_text.clear();
+        bundle.symbol_name.clear();
+    }
+    if !resources.footprint {
+        bundle.footprint_text.clear();
+        bundle.footprint_name.clear();
+    }
+    if !resources.model3d {
+        bundle.model_bytes = None;
+        bundle.model_filename.clear();
+    }
+    if !resources.datasheet {
+        bundle.datasheet_bytes = None;
+        bundle.datasheet_filename.clear();
+    }
 }
 
 fn import_request_default_download() -> bool {
@@ -461,7 +506,7 @@ fn build_import_component(
 }
 
 #[tauri::command]
-async fn import_component(request: ImportRequest) -> Result<Value, String> {
+async fn import_component(request: ImportRequest) -> Result<ImportReport, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let owner = if request.project.trim().is_empty() {
             return Err("Selecciona un proyecto KiCad de destino.".to_string());
@@ -472,7 +517,10 @@ async fn import_component(request: ImportRequest) -> Result<Value, String> {
         let bundle = if paths.is_empty() {
             None
         } else {
-            Some(read_import_paths(&paths, &ArchiveLimits::default()).map_err(|e| e.to_string())?)
+            let mut bundle =
+                read_import_paths(&paths, &ArchiveLimits::default()).map_err(|e| e.to_string())?;
+            apply_import_resource_selection(&mut bundle, &request.resources);
+            Some(bundle)
         };
         if request.component.is_none() && bundle.is_none() {
             return Err("No hay componente ni archivos CAD que importar.".to_string());
@@ -482,7 +530,7 @@ async fn import_component(request: ImportRequest) -> Result<Value, String> {
         let options = ImportOptions {
             allow_unadvised: request.allow_unadvised,
             allow_restricted_license: request.allow_restricted_license,
-            download_datasheets: request.download_datasheets,
+            download_datasheets: request.resources.datasheet,
             dry_run: request.dry_run,
         };
         let report = importer
@@ -491,10 +539,47 @@ async fn import_component(request: ImportRequest) -> Result<Value, String> {
         if !request.dry_run {
             record_import_in_catalog(&component, &report);
         }
-        serde_json::to_value(report).map_err(|e| e.to_string())
+        Ok(report)
     })
     .await
     .map_err(|e| format!("Error interno al importar: {e}"))?
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportDatasheetOnlyRequest {
+    project: String,
+    url: String,
+    manufacturer: String,
+    mpn: String,
+}
+
+#[tauri::command]
+async fn import_datasheet_only(
+    request: ImportDatasheetOnlyRequest,
+) -> Result<DatasheetResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if request.project.trim().is_empty() {
+            return Err("Abre un proyecto KiCad antes de importar el datasheet.".to_string());
+        }
+        if request.mpn.trim().is_empty() {
+            return Err("El resultado no tiene una referencia MPN válida.".to_string());
+        }
+        let root = resolve_project_root(Path::new(&request.project)).map_err(|e| e.to_string())?;
+        let config = Config::load().map_err(|e| e.to_string())?;
+        let importer = ProjectImporter::new(&root)
+            .map_err(|e| e.to_string())?
+            .with_download_limit(config.max_download_mb);
+        let result = importer
+            .import_datasheet_only(&request.url, &request.manufacturer, &request.mpn)
+            .map_err(|e| e.to_string())?;
+        if !result.ok {
+            return Err(result.error);
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| format!("Error interno al importar el datasheet: {e}"))?
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -581,12 +666,13 @@ fn provider_delete(id: i64) -> Result<Value, String> {
 }
 
 #[tauri::command]
-async fn providers_search(request: ProviderSearchRequest) -> Result<Value, String> {
+async fn providers_search(
+    request: ProviderSearchRequest,
+) -> Result<ProviderSearchResponse, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let catalog = Catalog::open(&catalog_path()).map_err(|e| e.to_string())?;
         let providers = catalog.list_providers().map_err(|e| e.to_string())?;
-        let response = search_providers(&providers, &request);
-        serde_json::to_value(response).map_err(|e| e.to_string())
+        Ok(search_providers(&providers, &request))
     })
     .await
     .map_err(|e| format!("Error interno al buscar en proveedores: {e}"))?
@@ -636,6 +722,7 @@ struct ProviderImportRequest {
     items: Vec<ProviderSearchResult>,
     allow_unadvised: bool,
     allow_restricted_license: bool,
+    resources: ImportResourceSelection,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -790,7 +877,7 @@ fn provider_import_error(
 }
 
 #[tauri::command]
-async fn providers_import(request: ProviderImportRequest) -> Result<Value, String> {
+async fn providers_import(request: ProviderImportRequest) -> Result<ProviderImportSummary, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if request.project.trim().is_empty() {
             return Err("Abre un proyecto KiCad antes de importar resultados.".to_string());
@@ -807,7 +894,7 @@ async fn providers_import(request: ProviderImportRequest) -> Result<Value, Strin
         let options = ImportOptions {
             allow_unadvised: request.allow_unadvised,
             allow_restricted_license: request.allow_restricted_license,
-            download_datasheets: true,
+            download_datasheets: request.resources.datasheet,
             dry_run: false,
         };
         let mut summary = ProviderImportSummary::default();
@@ -889,7 +976,12 @@ async fn providers_import(request: ProviderImportRequest) -> Result<Value, Strin
                                         Err(error) => {
                                             Err(format!("ZIP KiCad de CSE inválido: {error}"))
                                         }
-                                        Ok(bundle) => {
+                                        Ok(mut bundle) => {
+                                            apply_import_resource_selection(
+                                                &mut bundle,
+                                                &request.resources,
+                                            );
+                                            let bundle_summary = bundle.summary();
                                             let mut component = component_from_cse_part(&part);
                                             component.provider = "cse".to_string();
                                             component.provider_label =
@@ -908,11 +1000,9 @@ async fn providers_import(request: ProviderImportRequest) -> Result<Value, Strin
                                                 } else {
                                                     result.datasheet_url.clone()
                                                 };
-                                            component.has_symbol = downloaded.summary.has_symbol;
-                                            component.has_footprint =
-                                                downloaded.summary.has_footprint;
-                                            component.has_3d_model =
-                                                downloaded.summary.has_3d_model;
+                                            component.has_symbol = bundle_summary.has_symbol;
+                                            component.has_footprint = bundle_summary.has_footprint;
+                                            component.has_3d_model = bundle_summary.has_3d_model;
                                             let report = importer
                                                 .import_component(
                                                     &component,
@@ -964,7 +1054,7 @@ async fn providers_import(request: ProviderImportRequest) -> Result<Value, Strin
                 }
             }
         }
-        serde_json::to_value(summary).map_err(|e| e.to_string())
+        Ok(summary)
     })
     .await
     .map_err(|e| format!("Error interno al importar resultados de proveedores: {e}"))?
@@ -1089,9 +1179,19 @@ fn validate_3d(footprint: String, model: Option<String>) -> Result<Value, String
 
 fn project_symbol_names(root: &Path) -> HashSet<String> {
     let mut names = HashSet::new();
-    for relative in [SYMBOL_LIB_REL, LEGACY_SYMBOL_LIB_REL] {
-        let path = root.join(relative);
-        if let Ok(text) = fs::read_to_string(&path) {
+    let mut paths = vec![root.join(SYMBOL_LIB_REL), root.join(LEGACY_SYMBOL_LIB_REL)];
+    if let Ok(entries) = fs::read_dir(root.join("libraries/symbols")) {
+        paths.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
+            path.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("kicad_sym"))
+                .unwrap_or(false)
+        }));
+    }
+    paths.sort();
+    paths.dedup();
+    for path in paths {
+        if let Ok(text) = fs::read_to_string(path) {
             if let Ok(blocks) = extract_symbol_blocks(&text) {
                 for (name, _) in blocks {
                     names.insert(name);
@@ -1104,9 +1204,24 @@ fn project_symbol_names(root: &Path) -> HashSet<String> {
 
 fn project_footprint_names(root: &Path) -> HashSet<String> {
     let mut names = HashSet::new();
-    for relative in [FOOTPRINT_LIB_REL, LEGACY_FOOTPRINT_LIB_REL] {
-        let dir = root.join(relative);
-        if let Ok(entries) = fs::read_dir(&dir) {
+    let mut dirs = vec![
+        root.join(FOOTPRINT_LIB_REL),
+        root.join(LEGACY_FOOTPRINT_LIB_REL),
+    ];
+    if let Ok(entries) = fs::read_dir(root.join("libraries/footprints")) {
+        dirs.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
+            path.is_dir()
+                && path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("pretty"))
+                    .unwrap_or(false)
+        }));
+    }
+    dirs.sort();
+    dirs.dedup();
+    for dir in dirs {
+        if let Ok(entries) = fs::read_dir(dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
                 if path
@@ -1121,6 +1236,47 @@ fn project_footprint_names(root: &Path) -> HashSet<String> {
                 }
             }
         }
+    }
+    names
+}
+
+fn project_model_names(root: &Path) -> HashMap<String, String> {
+    let mut names = HashMap::new();
+    let dir = root.join("libraries/3dmodels");
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let supported = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| matches!(e.to_ascii_lowercase().as_str(), "step" | "stp" | "wrl"))
+                .unwrap_or(false);
+            if supported {
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    names
+                        .entry(normalize_mpn_key(stem))
+                        .or_insert_with(|| stem.to_string());
+                }
+            }
+        }
+    }
+    names
+}
+
+fn project_local_resource_names(
+    symbol_names: &HashSet<String>,
+    footprint_names: &HashSet<String>,
+    model_names: &HashMap<String, String>,
+) -> HashMap<String, String> {
+    let mut names = HashMap::new();
+    for name in symbol_names
+        .iter()
+        .chain(footprint_names.iter())
+        .chain(model_names.values())
+    {
+        names
+            .entry(normalize_mpn_key(name))
+            .or_insert_with(|| name.clone());
     }
     names
 }
@@ -1159,6 +1315,7 @@ fn apply_manifest_component(
     root: &Path,
     symbol_names: &HashSet<String>,
     footprint_names: &HashSet<String>,
+    model_names: &HashMap<String, String>,
 ) {
     let text = |key: &str| -> String {
         entry
@@ -1248,7 +1405,8 @@ fn apply_manifest_component(
 
     // Modelo 3D y datasheet local.
     let model = text("model");
-    component.has_3d_model = manifest_project_file(root, &model).is_some();
+    component.has_3d_model = manifest_project_file(root, &model).is_some()
+        || model_names.contains_key(&normalize_mpn_key(&component.mpn));
     let datasheet_local = text("datasheet_local");
     if manifest_project_file(root, &datasheet_local).is_some() {
         component
@@ -1272,6 +1430,7 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
         .collect();
     let symbol_names = project_symbol_names(&root);
     let footprint_names = project_footprint_names(&root);
+    let model_names = project_model_names(&root);
     let manifest_path = if root.join(MANIFEST_REL).exists() {
         root.join(MANIFEST_REL)
     } else {
@@ -1301,6 +1460,7 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
                     &root,
                     &symbol_names,
                     &footprint_names,
+                    &model_names,
                 );
                 out.push(component);
             }
@@ -1331,9 +1491,37 @@ fn project_components(project: String) -> Result<Vec<Component>, String> {
             };
             component.has_footprint = !footprint_name.is_empty();
             component.footprint_name = footprint_name;
-            component.has_3d_model = false;
+            component.has_3d_model = model_names.contains_key(&normalize_mpn_key(&component.mpn));
             out.push(component);
         }
+    }
+    let local_resources =
+        project_local_resource_names(&symbol_names, &footprint_names, &model_names);
+    let mut included: HashSet<String> = out
+        .iter()
+        .map(|component| normalize_mpn_key(&component.mpn))
+        .collect();
+    for (key, name) in local_resources {
+        if !included.insert(key) {
+            continue;
+        }
+        let mut component = Component {
+            mpn: name,
+            provider: "local".to_string(),
+            provider_label: "Biblioteca local".to_string(),
+            ..Default::default()
+        };
+        let manifest_key = component.mpn.clone();
+        apply_manifest_component(
+            &mut component,
+            &Value::Null,
+            &manifest_key,
+            &root,
+            &symbol_names,
+            &footprint_names,
+            &model_names,
+        );
+        out.push(component);
     }
     out.sort_by_key(|a| a.mpn.to_lowercase());
     Ok(out)
@@ -1433,6 +1621,7 @@ pub fn run() {
             cancel_search,
             find_alternatives,
             import_component,
+            import_datasheet_only,
             inspect_cad,
             preview_cad,
             validate_project,
@@ -1523,6 +1712,61 @@ mod project_library_tests {
     }
 
     #[test]
+    fn tauri_requests_accept_the_svelte_contract_field_names() {
+        let search: SearchRequest = serde_json::from_value(json!({
+            "query": "NE555P",
+            "activeOnly": false,
+            "includeObsolete": true,
+            "requiredResources": ["datasheet"],
+            "requireStock": true,
+            "sortBy": "stock",
+            "requestId": "search-1"
+        }))
+        .unwrap();
+        assert_eq!(search.query, "NE555P");
+        assert!(!search.active_only);
+        assert!(search.include_obsolete);
+        assert_eq!(search.required_resources, vec!["datasheet"]);
+        assert!(search.require_stock);
+        assert_eq!(search.sort_by, "stock");
+        assert_eq!(search.request_id, "search-1");
+
+        let import: ImportRequest = serde_json::from_value(json!({
+            "project": "/tmp/proyecto",
+            "paths": [],
+            "datasheetUrl": "https://example.test/part.pdf",
+            "component": null,
+            "allowUnadvised": true,
+            "allowRestrictedLicense": true,
+            "resources": {
+                "datasheet": false,
+                "symbol": true,
+                "footprint": false,
+                "model3d": true
+            },
+            "dryRun": true
+        }))
+        .unwrap();
+        assert_eq!(import.datasheet_url, "https://example.test/part.pdf");
+        assert!(import.allow_unadvised);
+        assert!(import.allow_restricted_license);
+        assert!(!import.resources.datasheet);
+        assert!(import.resources.symbol);
+        assert!(!import.resources.footprint);
+        assert!(import.resources.model3d);
+        assert!(import.dry_run);
+
+        let datasheet: ImportDatasheetOnlyRequest = serde_json::from_value(json!({
+            "project": "/tmp/proyecto",
+            "url": "https://example.test/part.pdf",
+            "manufacturer": "Demo",
+            "mpn": "AB123"
+        }))
+        .unwrap();
+        assert_eq!(datasheet.mpn, "AB123");
+    }
+
+    #[test]
     fn manifest_component_flags_reflect_actual_project_files() {
         let root = test_root("present");
         fs::create_dir_all(root.join("libraries/symbols")).unwrap();
@@ -1554,7 +1798,7 @@ mod project_library_tests {
             "symbol_ref": "kiparthub:PART1",
             "footprint": "libraries/footprints/KiparThub.pretty/PART1.kicad_mod",
             "footprint_ref": "kiparthub:PART1",
-            "model": "libraries/3dmodels/PART1.step",
+            "model": "",
             "datasheet_local": "${KIPRJMOD}/datasheets/Demo/PART1.pdf"
         });
         let mut component = Component {
@@ -1568,6 +1812,7 @@ mod project_library_tests {
             &root,
             &symbol_names,
             &footprint_names,
+            &project_model_names(&root),
         );
         assert!(component.has_symbol);
         assert_eq!(component.symbol_name, "PART1");
@@ -1607,6 +1852,7 @@ mod project_library_tests {
             &root,
             &symbol_names,
             &footprint_names,
+            &project_model_names(&root),
         );
         assert!(!component.has_symbol);
         assert!(component.symbol_name.is_empty());

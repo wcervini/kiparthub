@@ -55,7 +55,7 @@ fn assert_db_contains_encrypted_without_plaintext(db_path: &Path, secret: &str) 
 fn help_and_version_are_available_in_spanish() {
     let out = Command::new(bin()).arg("--version").output().unwrap();
     assert!(out.status.success());
-    assert!(String::from_utf8_lossy(&out.stdout).contains("2.0.0"));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("2.1.0"));
     let help = Command::new(bin()).arg("--help").output().unwrap();
     assert!(help.status.success());
     let text = String::from_utf8_lossy(&help.stdout);

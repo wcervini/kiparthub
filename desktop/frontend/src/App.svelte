@@ -9,6 +9,7 @@
     DownloadCandidate,
     ImportRecord,
     ImportReport,
+    ImportResourceSelection,
     ProjectInfo,
     ProjectSummary,
     SearchOutcome,
@@ -61,6 +62,7 @@
   let fromCache = $state(false);
   let totalRaw = $state(0);
   let selected = $state<Component | null>(null);
+  let datasheetOnlyBusy = $state(false);
   let alternativesBusy = $state(false);
 
   let importPaths = $state<string[]>([]);
@@ -74,9 +76,24 @@
   let importDatasheetUrl = $state('');
   let allowUnadvised = $state(false);
   let allowRestrictedLicense = $state(false);
-  let downloadDatasheets = $state(true);
+  let importResources = $state<ImportResourceSelection>({
+    datasheet: true,
+    symbol: true,
+    footprint: true,
+    model3d: true,
+  });
   let importBusy = $state(false);
   let confirmationNeeded = $state('');
+
+  function selectImportResources(preset: 'all' | 'datasheet' | 'cad' | 'none') {
+    importResources = {
+      datasheet: preset === 'all' || preset === 'datasheet',
+      symbol: preset === 'all' || preset === 'cad',
+      footprint: preset === 'all' || preset === 'cad',
+      model3d: preset === 'all' || preset === 'cad',
+    };
+    importReport = null;
+  }
 
   let library = $state<Component[]>([]);
   let validation = $state<ValidationReport | null>(null);
@@ -271,6 +288,7 @@
         items,
         allowUnadvised: providerAllowUnadvised,
         allowRestrictedLicense: providerAllowRestrictedLicense,
+        resources: { ...importResources },
       });
       providerImportSummary = summary;
       if (summary.imported > 0) {
@@ -639,6 +657,24 @@
     selected = { ...component };
   }
 
+  async function importSelectedDatasheetOnly() {
+    if (!selected?.datasheet_url || !project || datasheetOnlyBusy) return;
+    datasheetOnlyBusy = true;
+    try {
+      const result = await api.importDatasheetOnly({
+        project: project.path,
+        url: selected.datasheet_url,
+        manufacturer: selected.manufacturer,
+        mpn: selected.mpn,
+      });
+      notify('ok', `Datasheet ${result.reused ? 'reutilizado' : 'importado'}: ${result.relative_path}`);
+    } catch (error) {
+      notify('error', errorText(error));
+    } finally {
+      datasheetOnlyBusy = false;
+    }
+  }
+
   async function loadAlternatives() {
     if (!selected || alternativesBusy) return;
     if (!selected.suggested_replacements.length) {
@@ -849,7 +885,7 @@
         component: importComponentData,
         allowUnadvised,
         allowRestrictedLicense,
-        downloadDatasheets,
+        resources: { ...importResources },
         dryRun: true,
       });
       importReport = report;
@@ -896,7 +932,7 @@
         component: importComponentData,
         allowUnadvised,
         allowRestrictedLicense,
-        downloadDatasheets,
+        resources: { ...importResources },
         dryRun: false,
       });
       importReport = report;
@@ -1630,6 +1666,7 @@
         items: [result],
         allowUnadvised: farnellAllowUnadvised,
         allowRestrictedLicense: false,
+        resources: { ...importResources },
       });
       const item = summary.results[0];
       farnellImportMessage = item
@@ -1996,6 +2033,11 @@
             </dl>
             <div class="actions">
               <button class="primary" onclick={prepareImportFromSelected}>Preparar importación</button>
+              {#if selected.datasheet_url}
+                <button onclick={importSelectedDatasheetOnly} disabled={!project || datasheetOnlyBusy}>
+                  {datasheetOnlyBusy ? 'Importando datasheet…' : 'Importar solo datasheet'}
+                </button>
+              {/if}
               {#if selected.datasheet_url}<button onclick={() => openExternal(selected?.datasheet_url ?? '')}>Abrir datasheet</button>{/if}
               {#if selected.purchase_url}<button onclick={() => openExternal(selected?.purchase_url ?? '')}>Abrir en Mouser</button>{/if}
               <button onclick={openCse}>Buscar en CSE</button>
@@ -2380,7 +2422,20 @@
           {/if}
 
           <div class="options-row">
-            <label><input type="checkbox" bind:checked={downloadDatasheets} /> Descargar datasheet desde la URL</label>
+            <strong>Recursos que se importarán:</strong>
+            <button class="small-btn" onclick={() => selectImportResources('all')} disabled={importBusy}>Todo</button>
+            <button class="small-btn" onclick={() => selectImportResources('datasheet')} disabled={importBusy}>Solo datasheet</button>
+            <button class="small-btn" onclick={() => selectImportResources('cad')} disabled={importBusy}>Solo CAD</button>
+            <button class="small-btn" onclick={() => selectImportResources('none')} disabled={importBusy}>Ninguno</button>
+          </div>
+          <div class="filters resource-selection">
+            <label><input type="checkbox" bind:checked={importResources.datasheet} disabled={importBusy} /> Datasheet</label>
+            <label><input type="checkbox" bind:checked={importResources.symbol} disabled={importBusy} /> Símbolo</label>
+            <label><input type="checkbox" bind:checked={importResources.footprint} disabled={importBusy} /> Huella</label>
+            <label><input type="checkbox" bind:checked={importResources.model3d} disabled={importBusy} /> Modelo 3D</label>
+          </div>
+          <p class="hint">Al actualizar, los recursos desmarcados se conservan. CSE entrega el ZIP oficial completo, pero KiparThub solo importa los tipos marcados; otros proveedores suelen ofrecer solo datasheet.</p>
+          <div class="options-row">
             {#if confirmationNeeded === 'licencia' || allowRestrictedLicense}
               <label class="confirm"><input type="checkbox" bind:checked={allowRestrictedLicense} /> Confirmo revisar la licencia restrictiva y continuar</label>
             {/if}
@@ -2770,6 +2825,19 @@
           <div class="empty">{providerSearching ? 'Consultando proveedores…' : 'Sin resultados todavía. Selecciona un proveedor o «Todos los proveedores» y pulsa Buscar.'}</div>
         {:else}
           <div class="provider-import-bar">
+            <div class="options-row">
+              <strong>Recursos a importar:</strong>
+              <button class="small-btn" onclick={() => selectImportResources('all')} disabled={providerImporting}>Todo</button>
+              <button class="small-btn" onclick={() => selectImportResources('datasheet')} disabled={providerImporting}>Solo datasheet</button>
+              <button class="small-btn" onclick={() => selectImportResources('cad')} disabled={providerImporting}>Solo CAD</button>
+            </div>
+            <div class="filters resource-selection">
+              <label><input type="checkbox" bind:checked={importResources.datasheet} disabled={providerImporting} /> Datasheet</label>
+              <label><input type="checkbox" bind:checked={importResources.symbol} disabled={providerImporting} /> Símbolo</label>
+              <label><input type="checkbox" bind:checked={importResources.footprint} disabled={providerImporting} /> Huella</label>
+              <label><input type="checkbox" bind:checked={importResources.model3d} disabled={providerImporting} /> Modelo 3D</label>
+            </div>
+            <p class="hint">Símbolo, huella y 3D requieren un resultado CSE; se descarga el ZIP oficial y solo se importan los tipos marcados. Los demás proveedores normalmente solo entregan metadatos y datasheet.</p>
             <div class="provider-import-groups">
               <span class="field-label">Proveedores a importar:</span>
               {#each providerImportGroups as group (group.key)}

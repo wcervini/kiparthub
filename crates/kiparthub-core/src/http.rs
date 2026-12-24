@@ -117,8 +117,12 @@ impl HttpTransport for UreqTransport {
             Ok(resp) => (resp.status(), resp),
             Err(ureq::Error::Status(code, resp)) => (code, resp),
             Err(ureq::Error::Transport(err)) => {
+                let safe_err = err.to_string().replace(&req.url, &redact_url(&req.url));
                 return Err(KiparThubError::network(
-                    format!("No se pudo conectar con {}: {err}", redact_url(&req.url)),
+                    format!(
+                        "No se pudo conectar con {}: {safe_err}",
+                        redact_url(&req.url)
+                    ),
                     None,
                     Some(redact_url(&req.url)),
                 ));
