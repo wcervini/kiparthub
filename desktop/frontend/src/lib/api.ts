@@ -55,7 +55,8 @@ export const api = {
   clearCseCredentials: () => invokeSafe<{ ok: boolean }>('clear_cse_credentials'),
   testCseConnection: () => invokeSafe<CseTestResult>('test_cse_connection'),
   cseSearch: (query: string) => invokeSafe<CsePart[]>('cse_search', { query }),
-  cseDownload: (part: CsePart) => invokeSafe<CseDownloadResult>('cse_download', { part }),
+  cseDownload: (part: CsePart, project: string) =>
+    invokeSafe<CseDownloadResult>('cse_download', { part, project }),
   providersList: () => invokeSafe<ProviderView[]>('providers_list'),
   providerSave: (input: ProviderInput) =>
     invokeSafe<ProviderView>('provider_save', { input }),

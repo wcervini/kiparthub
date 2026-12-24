@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use kiparthub_cad::archive::{read_import_paths, ArchiveLimits, BundleSummary};
 use kiparthub_cad::datasheet::DatasheetResult;
-use kiparthub_cad::downloads::{DownloadCandidate, DownloadWatcher};
+use kiparthub_cad::downloads::{project_cse_download_dir, DownloadCandidate, DownloadWatcher};
 use kiparthub_cad::importer::{manual_component_from_bundle, ImportOptions, ProjectImporter};
 use kiparthub_cad::validate::{
     validate_3d as validate_3d_files, validate_project as validate_project_files,
@@ -227,15 +227,16 @@ async fn cse_search(query: String) -> Result<Vec<CsePart>, String> {
 }
 
 #[tauri::command]
-async fn cse_download(part: CsePart) -> Result<Value, String> {
+async fn cse_download(part: CsePart, project: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let project_root = resolve_project_root(Path::new(&project)).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let (email, password) = config
             .require_cse_credentials()
             .map_err(|e| e.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
         let provider = CseProvider::new();
-        let destination = data_dir().join("cse-downloads");
+        let destination = project_cse_download_dir(&project_root).map_err(|e| e.to_string())?;
         let result = provider
             .download_to_file(
                 &part.part_id,
@@ -886,7 +887,7 @@ async fn providers_import(request: ProviderImportRequest) -> Result<ProviderImpo
         let importer = ProjectImporter::new(&root).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
-        let cse_destination = data_dir().join("cse-downloads");
+        let cse_destination = project_cse_download_dir(&root).map_err(|error| error.to_string())?;
         let cse_provider = CseProvider::new();
         let cse_credentials: Result<(String, String), String> = config
             .require_cse_credentials()
@@ -1116,7 +1117,7 @@ async fn bom_import_components(project: String, rows: Vec<BomRow>) -> Result<Val
         let root = resolve_project_root(Path::new(&project)).map_err(|e| e.to_string())?;
         let config = Config::load().map_err(|e| e.to_string())?;
         let provider = CseProvider::new();
-        let destination = data_dir().join("cse-downloads");
+        let destination = project_cse_download_dir(&root).map_err(|error| error.to_string())?;
         let max_bytes = config.max_download_mb.max(1) * 1024 * 1024;
         let summary = import_missing_bom_components(
             &provider,

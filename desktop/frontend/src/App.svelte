@@ -1607,7 +1607,7 @@
     }
     cseDownloading = part.part_id;
     try {
-      const downloaded = await api.cseDownload(part);
+      const downloaded = await api.cseDownload(part, project.path);
       importPaths = [downloaded.path];
       importBundle = downloaded.summary;
       importComponentData = downloaded.component;
@@ -3105,6 +3105,7 @@
             nunca aparece en URLs ni en mensajes de error. También puedes usar <code>KIPARTHUB_CSE_EMAIL</code>
             y <code>KIPARTHUB_CSE_PASSWORD</code>.
           </p>
+          <p class="hint">Los ZIP de CSE se guardan en <code>.kiparthub/downloads/cse</code> del proyecto abierto.</p>
         </section>
         <section class="card">
           <div class="card-head"><h2>Caché y rutas</h2></div>
@@ -3120,7 +3121,7 @@
           <div class="actions">
             <button onclick={clearCache} disabled={configBusy}>Limpiar caché</button>
           </div>
-          <p class="hint">Limpiar la caché no borra proyectos, símbolos, huellas, modelos 3D ni datasheets importados.</p>
+          <p class="hint">Limpiar la caché no borra proyectos ni datasheets importados.</p>
         </section>
         <section class="card">
           <div class="card-head"><h2>Component Search Engine / SamacSys</h2></div>
