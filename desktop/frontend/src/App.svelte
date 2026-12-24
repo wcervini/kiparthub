@@ -504,19 +504,16 @@
 
   function libraryUseReason(component: Component): string {
     const error = component.extra?.usage_check_error;
-    if (typeof error === 'string' && error) return `No se pudo verificar el uso: ${error}`;
+    if (typeof error === 'string' && error) return `No se pudo verificar el uso; compruébalo manualmente antes de borrar. ${error}`;
     const places: string[] = [];
     if (component.extra?.used_in_schematic === true) places.push('esquemático');
     if (component.extra?.used_in_pcb === true) places.push('PCB');
-    return places.length ? `En uso en ${places.join(' y ')}; eliminación deshabilitada.` : '';
+    return places.length ? `La app detecta uso en ${places.join(' y ')}. Compruébalo antes de borrar.` : '';
   }
 
   function libraryDeletionBlocked(component: Component): boolean {
     return (component.extra?.managed_by_manifest !== true
-      && component.extra?.deletable_local_resources !== true)
-      || typeof component.extra?.usage_check_error === 'string'
-      || component.extra?.used_in_schematic === true
-      || component.extra?.used_in_pcb === true;
+      && component.extra?.deletable_local_resources !== true);
   }
 
   function applyOpenedProject(info: ProjectInfo) {
