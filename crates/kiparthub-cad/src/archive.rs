@@ -564,7 +564,14 @@ fn read_zip_entries(path: &Path, limits: &ArchiveLimits) -> Result<ZipEntries> {
         let mut entry = archive
             .by_index(index)
             .map_err(|e| KiparThubError::validation(format!("El archivo ZIP está dañado: {e}")))?;
-        let raw_name = entry.name().replace('\\', "/");
+        let raw_name = entry
+            .name()
+            .map_err(|e| {
+                KiparThubError::validation(format!(
+                    "El nombre de una entrada ZIP no es válido: {e}"
+                ))
+            })?
+            .replace('\\', "/");
         if entry.is_dir() || raw_name.ends_with('/') {
             continue;
         }

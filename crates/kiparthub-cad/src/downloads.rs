@@ -124,7 +124,10 @@ pub fn zip_looks_compatible(path: &Path) -> bool {
         let Ok(entry) = archive.by_index(index) else {
             continue;
         };
-        let lower = entry.name().to_lowercase();
+        let Ok(name) = entry.name() else {
+            continue;
+        };
+        let lower = name.to_lowercase();
         if lower.starts_with("__macosx/") || lower.contains("/._") {
             continue;
         }
